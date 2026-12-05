@@ -24,6 +24,7 @@ sys.path.insert(0, str(REPO_ROOT / "ok_tasks"))
 
 import utils  # noqa: E402
 import utils_chaos  # noqa: E402
+import utils_sortie  # noqa: E402
 from StoryMode import StoryMode  # noqa: E402
 
 from src.en.events import (  # noqa: E402
@@ -455,6 +456,59 @@ class TestScenePins(unittest.TestCase):
             with self.subTest(case):
                 self.assertEqual([], find_pins(frame))
 
+    # Window sizes below 1080p, made from the 1080p frame the way a smaller window would be scaled down.
+    SMALL_SIZES = (("900p", 900, cv2.INTER_AREA), ("864p", 864, cv2.INTER_AREA), ("768p", 768, cv2.INTER_AREA),
+                   ("720p", 720, cv2.INTER_AREA), ("720p linear", 720, cv2.INTER_LINEAR))
+
+    @staticmethod
+    def shrunk(frame, height, interpolation):
+        """Scale a 1080p frame down to a smaller 16:9 window.
+
+        Args:
+            frame: The 1080p frame.
+            height: The window height in pixels.
+            interpolation: The OpenCV resize method.
+
+        Returns:
+            The smaller frame.
+        """
+        return cv2.resize(frame, (round(WIDTH * height / HEIGHT), height), interpolation=interpolation)
+
+    def test_the_pins_are_found_below_1080p(self):
+        # Scaled back up, the 2-3px stem dots shrank under the dot floor and some square cores fell just under 240.
+        layouts = (("mascot badge", self.new_layout()), ("arrow badge", self.frame_with("treasure_band.png", 915, 362)),
+                   ("shard badge", self.frame_with("shard_pin.png", 840, 540)),
+                   # Its square's core reads 235 at 768p, which only the lower floor for upscaled frames lets through.
+                   ("prisoner badge", self.frame_with("prisoner_pin.png", 1558, 373)))
+        for layout, frame in layouts:
+            expected = find_pins(frame)
+            self.assertTrue(expected)
+            for size, height, interpolation in self.SMALL_SIZES:
+                with self.subTest(layout, size=size):
+                    pins = find_pins(self.shrunk(frame, height, interpolation))
+                    self.assertEqual(len(expected), len(pins))
+                    for (x, y), (expected_x, expected_y) in zip(pins, expected):
+                        self.assertAlmostEqual(expected_x, x, delta=0.006)
+                        self.assertAlmostEqual(expected_y, y, delta=0.006)
+
+    def test_the_prisoner_pin_is_found_at_1080p(self):
+        pins = find_pins(self.frame_with("prisoner_pin.png", 1558, 373))
+        self.assertEqual(1, len(pins))
+        self.assertAlmostEqual(0.842, pins[0][0], delta=0.005)
+        self.assertAlmostEqual(0.401, pins[0][1], delta=0.005)
+
+    def test_a_frame_without_pins_finds_none_below_1080p(self):
+        frames = (("main menu", cv2.imread(str(REPO_ROOT / "tests" / "images" / "main.png"))),
+                  ("lilac art", self.frame_with("pin_lookalike_art.png", 937, 436)))
+        for case, frame in frames:
+            for size, height, interpolation in self.SMALL_SIZES:
+                with self.subTest(case, size=size):
+                    self.assertEqual([], find_pins(self.shrunk(frame, height, interpolation)))
+
+    def test_a_sideways_stem_is_not_a_pin(self):
+        # Two white dots on a character's sash lead back to a white patch on their right, which read as a pin pointing left.
+        self.assertEqual([], find_pins(self.frame_with("sideways_stem.png", 255, 536)))
+
     def run_screen(self, options, frame=None, task=None):
         """Offer the pin tapper one frame, and report where it clicked.
 
@@ -672,6 +726,147 @@ class TestEnterButton(unittest.TestCase):
                 )
                 self.assertEqual(pressed, handle_enter(task))
                 self.assertEqual(int(pressed), len(clicked))
+
+
+# Two event screens whose round button stays grey, read off 1080p captures: the Treasure Trove with its three chests
+# pinned, and the prisoner with three search pins over the two options.
+TREASURE_ROOM = [("693/724", 0.211, 0.038), ("252", 0.762, 0.051), ("R", 0.831, 0.078), ("Ctrl", 0.894, 0.079), ("Q", 0.96, 0.078),
+                 ("米", 0.032, 0.228), ("Beyond the gate lay a lavish chamber overflowing with treasure.", 0.499, 0.229),
+                 ("F2", 0.683, 0.334), ("F3", 0.801, 0.431), ("进入", 0.947, 0.924)]
+PRISONER = [("549/563", 0.211, 0.036), ("289", 0.761, 0.05), ("R", 0.831, 0.079), ("Ctrl", 0.894, 0.079), ("Q", 0.959, 0.08),
+            ("A prisoner, preparing to transform into a ghoul, is desperately requesting salvation", 0.501, 0.21),
+            ("from the group.", 0.5, 0.249), ("F3", 0.844, 0.361), ("E2", 0.758, 0.523), ("2", 0.632, 0.749),
+            ("Talk to the prisoner", 0.324, 0.799), ("Search the prisoner's belongings", 0.629, 0.799),
+            ("Event Encounter: Conversation", 0.371, 0.837), ("with the Prisoner", 0.321, 0.869), ("Rare-Legendary equipment", 0.619, 0.869),
+            ("Obtain random", 0.577, 0.837), ("X", 0.942, 0.883), ("进入", 0.946, 0.923)]
+# The event whose round button glowed, with an option picked.
+BROTHERS = [("543/543", 0.212, 0.037), ("111", 0.763, 0.05), ("R", 0.831, 0.079), ("Ctrl", 0.894, 0.08), ("Q", 0.96, 0.079),
+            ("One of the three brothers is lying. You must find out who among them stole the", 0.499, 0.21), ("Credit.", 0.501, 0.248),
+            ("3", 0.761, 0.749), ("Point out Steeler", 0.184, 0.798), ("Point out Snipper", 0.447, 0.799), ("Point out the Bolt Runner", 0.733, 0.798),
+            ("Results unpredictable", 0.208, 0.836), ("Results unpredictable", 0.469, 0.836), ("Results unpredictable", 0.73, 0.836),
+            ("××", 0.947, 0.88), ("进入", 0.947, 0.923)]
+# The Team Formation a Chaos run starts from, whose Enter has no team health above it.
+FORMATION = [("主战员配置", 0.155, 0.045), ("0/4+", 0.962, 0.047), ("卡厄思显现", 0.76, 0.103), ("The Blue Pot", 0.744, 0.154), ("Q", 0.272, 0.239),
+             ("Difficulty", 0.831, 0.214), ("日", 0.946, 0.266), ("推荐", 0.74, 0.376), ("LV.5", 0.908, 0.375), ("Monsters That Appear", 0.762, 0.438),
+             ("LV.5", 0.928, 0.436), ("Q", 0.969, 0.433), ("Available Loot", 0.738, 0.607), ("Q", 0.968, 0.605), ("First", 0.832, 0.654),
+             ("First", 0.899, 0.654), ("First", 0.967, 0.654), ("200", 0.73, 0.735), ("150", 0.802, 0.736), ("400", 0.866, 0.735), ("40", 0.935, 0.735),
+             ("20", 0.056, 0.8), ("等级", 0.057, 0.765), ("20", 0.27, 0.8), ("等级", 0.271, 0.766), ("20", 0.485, 0.8), ("等级", 0.484, 0.766),
+             ("存储数据保存上限", 0.789, 0.814), ("100pt", 0.946, 0.813), ("Preset", 0.142, 0.918), ("0.g", 0.247, 0.916), ("の", 0.318, 0.915),
+             ("免费", 0.645, 0.912), ("Delegate4", 0.735, 0.912), ("进入", 0.945, 0.913)]
+# Where the ring crops in `tests/images/` were cut from the 1080p captures.
+RING_CROP_AT = (1740, 860)
+# The Treasure Trove's badges, read off the capture.
+CHESTS = [(0.523, 0.490), (0.683, 0.378), (0.801, 0.477)]
+
+
+class ChaosMode(SimpleNamespace):
+    """A Chaos task on one screen, named after upstream's class."""
+
+
+def with_ring(name, frame=None):
+    """Paste one round button's ring crop back where it came from.
+
+    Args:
+        name: The crop's file name in `tests/images/`.
+        frame: The 1080p frame to paste it on, black when None.
+
+    Returns:
+        The frame with the ring on it.
+    """
+    frame = np.zeros((HEIGHT, WIDTH, 3), np.uint8) if frame is None else frame
+    crop = cv2.imread(str(REPO_ROOT / "tests" / "images" / name))
+    left, top = RING_CROP_AT
+    frame[top:top + crop.shape[0], left:left + crop.shape[1]] = crop
+    return frame
+
+
+def run_status():
+    """Build the status of a run five nodes in.
+
+    Returns:
+        The `node_status` dict.
+    """
+    status = utils._initial_node_status()
+    status.update(node_count=5, total_rounds=2, removed_card_count=1, enter_new_node=True)
+    return status
+
+
+def screen_task(texts, frame=None, mode=ChaosMode):
+    """Put a mode on one screen, recording what it presses and logs.
+
+    Args:
+        texts: `(name, x, y)` triples, as fractions of the screen.
+        frame: The frame, black when None.
+        mode: The task's class, whose name decides which mode it is.
+
+    Returns:
+        The task, with `clicked`, `logged` and a run's `node_status`.
+    """
+    task = mode(all_texts=[FakeBox(name, x, y) for name, x, y in texts], width=WIDTH, height=HEIGHT,
+                frame=np.zeros((HEIGHT, WIDTH, 3), np.uint8) if frame is None else frame,
+                box_of_screen=lambda *region: region, find_one=lambda feature_name=None, **_: None,
+                sleep=lambda seconds: None, node_status=run_status(), member_status={"kept": True}, clicked=[], logged=[])
+    task.click_box = lambda box: task.clicked.append((box.name, round((box.x + box.width / 2) / WIDTH, 3), round((box.y + box.height / 2) / HEIGHT, 3)))
+    task.log_info = task.logged.append
+    return task
+
+
+class TestGreyEnter(unittest.TestCase):
+    """Inside a run the round button stays grey until the event lets it be pressed, and pressing it then only resets the run."""
+
+    def setUp(self):
+        self.handle_enter = on_the_button(utils)(utils.handle_enter)
+
+    def test_a_grey_event_enter_is_left_and_the_run_carries_on(self):
+        for case, texts, crop in (("treasure room", TREASURE_ROOM, "enter_ring_grey_treasure.png"),
+                                  ("prisoner", PRISONER, "enter_ring_grey_prisoner.png")):
+            for mode in (ChaosMode, SortieMode):
+                with self.subTest(case, mode=mode.__name__):
+                    task = screen_task(texts, with_ring(crop), mode)
+                    self.assertIs(False, self.handle_enter(task))
+                    self.assertEqual([], task.clicked)
+                    self.assertEqual(run_status(), task.node_status)
+                    self.assertEqual({"kept": True}, task.member_status)
+
+    def test_a_lit_or_run_start_enter_is_still_pressed(self):
+        # The Formation shows no team health, so its Enter is pressed whatever the ring patch reads, here a black frame.
+        for case, texts, frame, spot in (("lit event", BROTHERS, with_ring("enter_ring_lit.png"), (0.947, 0.923)),
+                                         ("formation", FORMATION, None, (0.945, 0.913))):
+            with self.subTest(case):
+                task = screen_task(texts, frame)
+                self.assertIs(True, self.handle_enter(task))
+                self.assertEqual([("进入", *spot)], task.clicked)
+
+    def test_a_grey_enter_is_logged_once_per_appearance(self):
+        task = screen_task(TREASURE_ROOM, with_ring("enter_ring_grey_treasure.png"))
+        for _ in range(3):
+            self.handle_enter(task)
+        self.assertEqual(1, sum("is grey" in line for line in task.logged))
+        with standing_in(task, all_texts=[box for box in task.all_texts if box.name != "进入"]):
+            self.handle_enter(task)
+        self.handle_enter(task)
+        self.assertEqual(2, sum("is grey" in line for line in task.logged))
+
+    def test_the_treasure_rooms_chests_are_opened_while_enter_steps_aside(self):
+        # Enter comes before the event handler that taps the pins in both lists, so it has to hand the frame on.
+        for handlers in (utils_chaos.PAGE_HANDLERS, utils_sortie.PAGE_HANDLERS):
+            order = [handler.__name__ for handler in handlers]
+            self.assertLess(order.index("handle_enter"), order.index("handle_event_task"))
+        taps = []
+        handle_event_task = ranking(utils)(lambda task: self.fail("a pin should take the frame first"))
+        room = screen_task(TREASURE_ROOM, with_ring("enter_ring_grey_treasure.png", TestScenePins.frame_with("treasure_pins.png", 940, 340)))
+        with standing_in(utils, _move_and_click=lambda task, x, y: taps.append((x, y))):
+            for _ in range(len(CHESTS)):
+                self.assertIs(False, self.handle_enter(room))
+                self.assertIs(True, handle_event_task(room))
+                # An opened chest loses its pin: the badge, and the square and stem 75px under it.
+                x, y = round(taps[-1][0] * WIDTH), round(taps[-1][1] * HEIGHT)
+                room.frame[y - 40:y + 100, x - 30:x + 30] = 0
+        # With every pin gone the ring still reads grey, so Enter is still left alone.
+        self.assertIs(False, self.handle_enter(room))
+        self.assertEqual([], room.clicked)
+        self.assertEqual(len(CHESTS), len(taps))
+        self.assertEqual([1] * len(CHESTS), [sum(abs(x - cx) < 0.01 and abs(y - cy) < 0.01 for x, y in taps) for cx, cy in CHESTS])
 
 
 class MemoryTask:
