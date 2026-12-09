@@ -86,7 +86,7 @@ class Desktop:
 
 def interaction():
     """Build upstream's interaction on a game window that is its own top window."""
-    window = SimpleNamespace(hwnd=GAME, top_hwnd=0, hwnds=[], get_top_window_cords=lambda x, y: (x, y))
+    window = SimpleNamespace(hwnd=GAME, top_hwnd=0, hwnds=[], visible_monitors=[], get_top_window_cords=lambda x, y: (x, y))
     return PostMessageInteraction(SimpleNamespace(width=WIDTH, height=HEIGHT), window)
 
 

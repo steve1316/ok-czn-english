@@ -86,15 +86,18 @@ def hiding_an_empty_value(original):
     return update_value
 
 
-def hide_settings(global_config):
+def hide_settings(global_config, debug=False):
     """Take `HIDDEN_SETTINGS` off the Settings page and turn off any that were saved on, since nothing could turn them off afterwards.
 
     Args:
         global_config: The framework's global config, with its sections already registered.
+        debug: Whether this is a debug run, which keeps the MCP switch since the debug bridge follows it.
     """
     for section, keys in HIDDEN_SETTINGS.items():
         option, saved = global_config.config_options[section], global_config.get_config(section)
         for key in keys:
+            if debug and key == ENABLE_MCP_SERVER:
+                continue
             option.config_type.setdefault(key, {})["hidden"] = True
             if saved.get(key):
                 saved[key] = False
@@ -113,5 +116,5 @@ def apply():
     if list_editor is not None:
         list_editor.__init__ = value_under_label(list_editor.__init__)
         list_editor.update_value = hiding_an_empty_value(list_editor.update_value)
-    hide_settings(og.global_config)
+    hide_settings(og.global_config, bool((og.config or {}).get("debug")))
     _patched = True
