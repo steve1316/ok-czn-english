@@ -13,6 +13,7 @@ from src.en.dashboard import TEAM_GEAR
 from src.en.equipment import EMPTY_TIER
 from src.en.game_quality import COMBATANT_ROLE
 from src.en.handlers import insert_before, loaded, register, wrap
+from src.en.navigation import DRAFT_TEAM_BUTTON, tap_for_team, team_due, team_pending
 from src.en.rewards import show_team
 from src.en.screen import centre_of, in_region
 
@@ -255,6 +256,12 @@ def drafting(utils, utils_sortie):
         offered = offers(task, utils, utils_sortie)
         if not offered or picked(task, offered) and task.node_status[DRAFTED] not in [name for name, _ in offered]:
             return False
+        # A run can open on a draft, before any screen has shown its team, and the party still held is the last run's.
+        if team_due(task):
+            return tap_for_team(task, utils, DRAFT_TEAM_BUTTON)
+        if team_pending(task):
+            # Held between tries, or upstream's own handler picks at random.
+            return True
         names, slots = zip(*offered)
         found = badges(task)
         # The data knows every combatant's role, and the badge covers a name the reader could not place.
