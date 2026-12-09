@@ -12,12 +12,17 @@ import atexit
 
 import shiboken6
 from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QComboBox
 
 WIDTH, HEIGHT = 1920, 1080
 
 
 def delete_open_widgets():
     """Delete the widgets tests left open, since a kit widget alive at interpreter exit kills the process after the tests pass."""
+    # A kit ComboBox filters its own popup's events, and that filter firing mid-delete corrupts the heap (0xC0000374).
+    for combo in QApplication.allWidgets():
+        if isinstance(combo, QComboBox) and shiboken6.isValid(combo) and combo.view() is not None:
+            combo.view().window().removeEventFilter(combo)
     for widget in QApplication.topLevelWidgets():
         # Deleting a window takes its children with it, and a child can be in this list too.
         if shiboken6.isValid(widget):
