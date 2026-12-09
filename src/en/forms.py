@@ -1,20 +1,18 @@
 """Give every settings row the height it needs, move a list's value under its label, and hide the settings this fork has no use for.
 
 Upstream's form top-aligns its layout, which packs rows at their size hints and cuts off a description that wraps further than its hint.
-Its list rows reserve a wide column that a short value leaves mostly empty, and its Settings page offers CN messaging apps and its own MCP server.
+Its list rows reserve a wide column that a short value leaves mostly empty, and its Settings page offers CN messaging apps.
 """
 
 from PySide6.QtCore import Qt
 
 from ok import Logger, og
 from ok.util.GlobalConfig import (
-    ENABLE_MCP_SERVER,
     NOTIFICATION_OPTION_NAME,
     QQ_BOT_NOTIFICATION_ENABLED,
     QQ_NOTIFICATION_ENABLED,
     WECHAT_NOTIFICATION_ENABLED,
     WECOM_NOTIFICATION_ENABLED,
-    basic_options,
 )
 
 from src.en.framework import import_ui
@@ -24,7 +22,6 @@ logger = Logger.get_logger(__name__)
 # The switches taken off the Settings page, by the section they sit in. A sub-setting only ever renders through its parent, so it goes too.
 HIDDEN_SETTINGS = {
     NOTIFICATION_OPTION_NAME: (WECOM_NOTIFICATION_ENABLED, QQ_BOT_NOTIFICATION_ENABLED, QQ_NOTIFICATION_ENABLED, WECHAT_NOTIFICATION_ENABLED),
-    basic_options.name: (ENABLE_MCP_SERVER,),
 }
 
 _patched = False
@@ -86,18 +83,15 @@ def hiding_an_empty_value(original):
     return update_value
 
 
-def hide_settings(global_config, debug=False):
+def hide_settings(global_config):
     """Take `HIDDEN_SETTINGS` off the Settings page and turn off any that were saved on, since nothing could turn them off afterwards.
 
     Args:
         global_config: The framework's global config, with its sections already registered.
-        debug: Whether this is a debug run, which keeps the MCP switch since the debug bridge follows it.
     """
     for section, keys in HIDDEN_SETTINGS.items():
         option, saved = global_config.config_options[section], global_config.get_config(section)
         for key in keys:
-            if debug and key == ENABLE_MCP_SERVER:
-                continue
             option.config_type.setdefault(key, {})["hidden"] = True
             if saved.get(key):
                 saved[key] = False
@@ -105,7 +99,7 @@ def hide_settings(global_config, debug=False):
 
 
 def apply():
-    """Patch the settings form, and hide the settings before the framework reads them to start its MCP server and build the page."""
+    """Patch the settings form, and hide the settings before the framework builds the page."""
     global _patched
     if _patched:
         return
@@ -116,5 +110,5 @@ def apply():
     if list_editor is not None:
         list_editor.__init__ = value_under_label(list_editor.__init__)
         list_editor.update_value = hiding_an_empty_value(list_editor.update_value)
-    hide_settings(og.global_config, bool((og.config or {}).get("debug")))
+    hide_settings(og.global_config)
     _patched = True

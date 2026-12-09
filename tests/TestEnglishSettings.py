@@ -517,7 +517,7 @@ class TestSettingsForm(unittest.TestCase):
         self.assertGreater(row._row_layout.itemAt(0).layout().indexOf(row.list_label), 0)
 
     def test_hidden_settings_are_off_and_gone_from_the_page(self):
-        # A hidden switch saved on would keep messaging an app, or serving MCP, with nothing on screen to stop it.
+        # A hidden switch saved on would keep messaging an app with nothing on screen to stop it.
         for section, keys in forms.HIDDEN_SETTINGS.items():
             option, saved = self.global_config.config_options[section], self.global_config.get_config(section)
             form = self.config_form(None, saved, option.default_config, option.config_description, option.config_type)
