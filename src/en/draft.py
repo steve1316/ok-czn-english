@@ -5,6 +5,8 @@ priority list it spends both rerolls and still takes whatever it lands on. With 
 instead, so every combatant's kit gets run live.
 """
 
+import time
+
 from ok import Logger
 
 from src.en import quality, tested
@@ -43,6 +45,11 @@ SPENT_REROLL = "0/"
 BARE = "/".join([EMPTY_TIER] * 3)
 # Who the draft took on this screen, in `node_status`, which upstream rebuilds when a run or a layer starts.
 DRAFTED = "_en_drafted"
+# How many offers a draft shows. The cards animate in, and a frame mid-way read Yuki alone and drafted her over a Core.
+OFFERS = 3
+# Seconds to wait for every offer to read, in `node_status` from the first short frame, before settling for what was read.
+FULL_ROW_WAIT = 3
+SHORT_SINCE = "_en_draft_short_since"
 
 _patched = False
 
@@ -199,6 +206,24 @@ def offers(task, utils, utils_sortie):
     return [(quality.COMBATANT_INDEX.look_up(slot["name"]) or slot["name"], slot) for slot in slots]
 
 
+def still_arriving(task, offered):
+    """Say whether the draft should wait for more offers to read.
+
+    Args:
+        task: The running task, whose `node_status` holds when the row was first seen short.
+        offered: The `(name, slot)` pairs read so far, as `offers` returns them.
+
+    Returns:
+        True while fewer than `OFFERS` have read and `FULL_ROW_WAIT` has not run out.
+    """
+    now = time.monotonic()
+    if len(offered) < OFFERS and now - task.node_status.setdefault(SHORT_SINCE, now) < FULL_ROW_WAIT:
+        return True
+    # Cleared once the draft acts, so a later draft this layer waits for its own row.
+    task.node_status.pop(SHORT_SINCE, None)
+    return False
+
+
 def picked(task, offered):
     """Say whether the combatant the draft took on this screen is still the one picked.
 
@@ -259,8 +284,8 @@ def drafting(utils, utils_sortie):
         # A run can open on a draft, before any screen has shown its team, and the party still held is the last run's.
         if team_due(task):
             return tap_for_team(task, utils, DRAFT_TEAM_BUTTON)
-        if team_pending(task):
-            # Held between tries, or upstream's own handler picks at random.
+        if team_pending(task) or still_arriving(task, offered):
+            # Claimed while the team or the row is still coming, or upstream's own handler picks at random.
             return True
         names, slots = zip(*offered)
         found = badges(task)
