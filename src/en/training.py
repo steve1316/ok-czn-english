@@ -71,6 +71,9 @@ PRICE = (0.90, 0.89, 0.99, 0.94)
 # The result screen's Reward heading and its bottom bar, which holds Retry and Confirm.
 REWARD = (0.50, 0.58, 0.72, 0.67)
 RESULT_BAR = (0.50, 0.88, 1.0, 0.96)
+# The warning Enter opens when the team is under the recommended level, its "Do not show again today" box and its Enter.
+PREP_TITLE, PREP_HEAD = "Battle Prep Confirmation", (0.30, 0.12, 0.70, 0.22)
+PREP_TICK, PREP_ENTER = (0.403, 0.723), (0.666, 0.831)
 # Seconds a fight may take. Seen live: under 30 at difficulty 10.
 FIGHT_LIMIT = 600
 # Looks at a result bar without a Reward before the fight counts as lost, in case Reward draws a moment late.
@@ -295,13 +298,20 @@ def fight(task) -> None:
     """See one fight through to its result and back to Team Formation.
 
     Args:
-        task: The running task, which has just pressed Enter.
+        task: The running task, which has just pressed Enter. A warning that the team is under-levelled is ticked away and entered.
 
     Raises:
         JobFailed: If the fight is lost or runs past `FIGHT_LIMIT`.
     """
-    unrewarded = 0
+    unrewarded, ticked = 0, False
     for _ in looks(task, FIGHT_LIMIT):
+        if text_in_region(task, PREP_TITLE, PREP_HEAD) is not None:
+            # A second tap would untick the box, so it is ticked once even if Enter has to be pressed again.
+            if not ticked:
+                tap(task, PREP_TICK)
+                ticked = True
+            tap(task, PREP_ENTER)
+            continue
         confirm = text_in_region(task, "Confirm", RESULT_BAR)
         if confirm is not None and text_in_region(task, "Reward", REWARD) is not None:
             tap_box(task, confirm)

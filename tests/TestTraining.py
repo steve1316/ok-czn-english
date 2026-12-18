@@ -35,14 +35,18 @@ TEAM = [("Team Formation", 0.155, 0.045), ("380/320+", 0.944, 0.046), ("Growth",
 # The Recharge Aether dialog as it opens on the first refill of the day. `{offer}` and `{left}` are its two lines that matter.
 RECHARGE = [("320/320+", 0.944, 0.045), ("Recharge Aether", 0.502, 0.136), ("{offer}", 0.501, 0.529), ("Remaining", 0.407, 0.625),
             ("{left}", 0.616, 0.623), ("8", 0.711, 0.693), ("Cancel", 0.352, 0.803), ("Confirm", 0.667, 0.802)]
+# The warning before a fight whose team is under the recommended level, as it showed live on Memory Fragments.
+PREP = [("Battle Prep Confirmation", 0.501, 0.169), ("Recommended Lv. 60", 0.501, 0.244), ("Tiphera", 0.360, 0.404),
+        ("Do not show again today", 0.520, 0.721), ("Cancel", 0.347, 0.830), ("Enter", 0.666, 0.831)]
 RESULT = [("380/320+", 0.943, 0.047), ("Reward", 0.607, 0.627), ("Retry", 0.615, 0.919), ("20", 0.736, 0.918), ("Confirm", 0.917, 0.917)]
 
 
-def game_for(price="20", **config):
+def game_for(price="20", prep=False, **config):
     """Build a game that can reach Growth and Potential, where Potential's list never shows Void.
 
     Args:
         price: What Enter's price reads on Team Formation.
+        prep: Whether Enter opens the low-level warning before the fight.
         **config: Settings on top of every stage slot being off.
 
     Returns:
@@ -59,7 +63,8 @@ def game_for(price="20", **config):
                       [(training.DRAG_TO, "potential end"), (BACK, "home")]),
         "potential end": ([*AREAS, *((name, 0.78, y) for name, y in zip(potential[1:], (0.252, 0.444, 0.636)))],
                           [(training.DRAG_TO, "potential end"), (BACK, "home")]),
-        "team": (team, [(training.ENTER, "result"), (BACK, "home")]),
+        "team": (team, [(training.ENTER, "prep" if prep else "result"), (BACK, "home")]),
+        "prep": (PREP, [(training.PREP_TICK, "prep"), (training.PREP_ENTER, "result")]),
         "result": (RESULT, [((0.917, 0.917), "team")]),
     }
     slots = {key: value for stage, runs in SLOTS for key, value in ((stage, OFF), (runs, 0))}
@@ -171,6 +176,13 @@ class TestFights(unittest.TestCase):
         self.assertIn("Potential: Void", summary)
         self.assertIn("1 run", summary)
         self.assertEqual(1, game.taps.count(("team", training.ENTER)))
+
+    def test_the_low_level_warning_is_ticked_once_and_entered(self):
+        # The game asks before a fight with an under-levelled team. Left alone, the fight never starts and the job times out.
+        game = game_for(prep=True)
+        with mock.patch.object(daily_screens, "time", game):
+            self.assertEqual(1, training.run_slot(game, training.STAGES["Growth: Unit"], 1))
+        self.assertEqual(1, game.taps.count(("prep", training.PREP_TICK)))
 
     def test_nothing_picked_is_not_a_failure(self):
         # Every slot starts Off, and a fresh install must not walk into Simulation or fail the day for it.
