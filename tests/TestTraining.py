@@ -32,6 +32,9 @@ AREAS = [("Combat Training", 0.158, 0.046), ("Growth", 0.127, 0.167), ("Combatan
 # Team Formation for Unit at difficulty 10 and efficiency 1, with 380 Aether held. `{}` is the price Enter shows.
 TEAM = [("Team Formation", 0.155, 0.045), ("380/320+", 0.944, 0.046), ("Growth", 0.708, 0.103), ("Unit", 0.700, 0.154), ("8", 0.735, 0.294),
         ("9", 0.783, 0.295), ("Combat Efficiency: 1", 0.832, 0.788), ("6", 0.942, 0.831), ("Enter", 0.723, 0.914), ("{}", 0.946, 0.913)]
+# The Recharge Aether dialog as it opens on the first refill of the day. `{offer}` and `{left}` are its two lines that matter.
+RECHARGE = [("320/320+", 0.944, 0.045), ("Recharge Aether", 0.502, 0.136), ("{offer}", 0.501, 0.529), ("Remaining", 0.407, 0.625),
+            ("{left}", 0.616, 0.623), ("8", 0.711, 0.693), ("Cancel", 0.352, 0.803), ("Confirm", 0.667, 0.802)]
 RESULT = [("380/320+", 0.943, 0.047), ("Reward", 0.607, 0.627), ("Retry", 0.615, 0.919), ("20", 0.736, 0.918), ("Confirm", 0.917, 0.917)]
 
 
@@ -75,6 +78,68 @@ class TestRefillPrices(unittest.TestCase):
         for count, words in ((0, ""), (1, "1 refill costs 50 Crystals a day."), (4, "4 refills cost 240 Crystals a day.")):
             with self.subTest(count=count):
                 self.assertEqual(words, refills.refill_warning(count))
+
+
+def recharge_game(offer="Consume50 Crystals to recharge 60 Aether", left="8/8"):
+    """Build a game whose home screen opens the Recharge Aether dialog, which reads the same after a purchase.
+
+    Args:
+        offer: The dialog's "Consume ... to recharge ..." line.
+        left: The dialog's "Remaining" count.
+
+    Returns:
+        The game, on the home screen.
+    """
+    dialog = [(text.format(offer=offer, left=left), x, y) for text, x, y in RECHARGE]
+    screens = {"home": (HOME[0], [*HOME[1], (refills.AETHER_PLUS, "dialog")]),
+               "dialog": (dialog, [(refills.CONFIRM, "home"), (refills.CANCEL, "home")])}
+    return FakeGame(screens, "home")
+
+
+def buy(game, wanted):
+    """Try to buy one refill.
+
+    Args:
+        game: The game, from `recharge_game`.
+        wanted: The Aether Refills setting.
+
+    Returns:
+        What `buy_one` answered, or the `JobFailed` it raised.
+    """
+    with mock.patch.object(daily_screens, "time", game):
+        try:
+            return refills.buy_one(game, wanted)
+        except JobFailed as reason:
+            return reason
+
+
+class TestRefills(unittest.TestCase):
+    """The only place Crystals are spent, so every check before Confirm has to hold."""
+
+    def test_the_offer_is_read_off_the_dialog(self):
+        boxes = [FakeBox(text.format(offer="Consume50 Crystals to recharge 60 Aether", left="8/8"), x, y) for text, x, y in RECHARGE]
+        self.assertEqual(refills.Offer(50, 60, 8, 8), refills.read_offer(boxes, WIDTH, HEIGHT))
+
+    def test_no_confirm_on_a_mismatch(self):
+        for offer, left in (("Consume70 Crystals to recharge 60 Aether", "8/8"), ("Consume 740 Crystals to recharge 480 Aether", "8/8"),
+                            ("Consume50 to recharge 60 Aether", "8/8"), ("Consume50 Crystals to recharge 60 Aether", "")):
+            with self.subTest(offer=offer, left=left):
+                game = recharge_game(offer, left)
+                self.assertIsInstance(buy(game, 8), JobFailed)
+                self.assertNotIn(("dialog", refills.CONFIRM), game.taps)
+                self.assertIn(("dialog", refills.CANCEL), game.taps)
+
+    def test_refills_bought_by_hand_count(self):
+        # The setting is a daily total, so two bought by hand already use up a setting of 2.
+        game = recharge_game("Consume70 Crystals to recharge 60 Aether", "6/8")
+        self.assertIs(False, buy(game, 2))
+        self.assertEqual([("dialog", refills.CANCEL)], [tap for tap in game.taps if tap[0] == "dialog"])
+
+    def test_confirm_is_pressed_once(self):
+        # A count that did not fall may still be a purchase that went through, so it is never pressed again.
+        game = recharge_game()
+        self.assertIsInstance(buy(game, 8), JobFailed)
+        self.assertEqual(1, game.taps.count(("dialog", refills.CONFIRM)))
 
 
 class TestFights(unittest.TestCase):

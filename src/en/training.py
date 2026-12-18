@@ -22,7 +22,9 @@ from src.en.daily_screens import wait_text
 from src.en.overrides import DIFFICULTY
 from src.en.overrides import HIGHEST
 from src.en.overrides import OFF
+from src.en.overrides import REFILLS
 from src.en.overrides import SLOTS
+from src.en.refills import buy_one
 from src.en.screen import frame_of
 from src.en.screen import in_region
 from src.en.screen import lines_in
@@ -332,7 +334,7 @@ def aether_held(task) -> int:
 
 
 def run_slot(task, stage: Stage, runs: int) -> int:
-    """Open a stage and fight it until its runs are done or the Aether is gone.
+    """Open a stage and fight it until its runs are done or the Aether is gone, buying the refills the settings allow.
 
     Args:
         task: The running task.
@@ -357,7 +359,13 @@ def run_slot(task, stage: Stage, runs: int) -> int:
         cap = (number_in(task, EFFICIENCY_CAP) or 1) if has_slider else 1
         size = fight_size(aether, stage.cost, cap, runs - done if runs else None)
         if not size:
-            break
+            if not buy_one(task, task.config.get(REFILLS, 0)):
+                break
+            # The dialog opens from home, so the stage is opened again, and the refill's Aether is not a fight that spent none.
+            open_stage(task, stage)
+            set_difficulty(task, task.config.get(DIFFICULTY, HIGHEST))
+            before = None
+            continue
         if has_slider:
             set_efficiency(task, size)
         planned = size * stage.cost
