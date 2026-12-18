@@ -38,6 +38,9 @@ RECHARGE = [("320/320+", 0.944, 0.045), ("Recharge Aether", 0.502, 0.136), ("{of
 # The warning before a fight whose team is under the recommended level, as it showed live on Memory Fragments.
 PREP = [("Battle Prep Confirmation", 0.501, 0.169), ("Recommended Lv. 60", 0.501, 0.244), ("Tiphera", 0.360, 0.404),
         ("Do not show again today", 0.520, 0.721), ("Cancel", 0.347, 0.830), ("Enter", 0.666, 0.831)]
+# The same dialog as it opens on a held item instead of Crystals, which it does whenever the account has one.
+ITEM_METHOD = [("Recharge Aether", 0.502, 0.138), ("Select recharging method", 0.501, 0.222), ("39", 0.549, 0.451), ("40739", 0.645, 0.451),
+               ("Use 1 unit(s) to recharge 60 Aether.", 0.501, 0.580), ("2", 0.709, 0.691), ("Cancel", 0.352, 0.804), ("Confirm", 0.667, 0.804)]
 RESULT = [("380/320+", 0.943, 0.047), ("Reward", 0.607, 0.627), ("Retry", 0.615, 0.919), ("20", 0.736, 0.918), ("Confirm", 0.917, 0.917)]
 # Memory Fragments' result, whose Reward heading sits higher to fit the auto-acquisition line under it.
 MEMORY_RESULT = [("223/320+", 0.943, 0.048), ("Reward", 0.606, 0.579), ("Applying Memory Fragment Auto Acquisition settings.", 0.678, 0.627),
@@ -90,7 +93,7 @@ class TestRefillPrices(unittest.TestCase):
 
 
 def recharge_game(offer="Consume50 Crystals to recharge 60 Aether", left="8/8"):
-    """Build a game whose home screen opens the Recharge Aether dialog, which reads the same after a purchase.
+    """Build a game whose home screen opens the Recharge Aether dialog on a held item, and which reads the same after a purchase.
 
     Args:
         offer: The dialog's "Consume ... to recharge ..." line.
@@ -100,7 +103,8 @@ def recharge_game(offer="Consume50 Crystals to recharge 60 Aether", left="8/8"):
         The game, on the home screen.
     """
     dialog = [(text.format(offer=offer, left=left), x, y) for text, x, y in RECHARGE]
-    screens = {"home": (HOME[0], [*HOME[1], (refills.AETHER_PLUS, "dialog")]),
+    screens = {"home": (HOME[0], [*HOME[1], (refills.AETHER_PLUS, "items")]),
+               "items": (ITEM_METHOD, [(refills.CRYSTAL_TILE, "dialog"), (refills.CONFIRM, "home"), (refills.CANCEL, "home")]),
                "dialog": (dialog, [(refills.CONFIRM, "home"), (refills.CANCEL, "home")])}
     return FakeGame(screens, "home")
 

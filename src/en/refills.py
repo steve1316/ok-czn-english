@@ -26,6 +26,8 @@ AETHER_PER_REFILL = 60
 # The + beside Aether on the home screen, and the Recharge Aether dialog's buttons.
 AETHER_PLUS = (0.731, 0.050)
 CONFIRM, CANCEL = (0.666, 0.802), (0.344, 0.806)
+# The Crystals tile, the last of the dialog's recharge methods. The dialog opens on a held item instead whenever the account has one.
+CRYSTAL_TILE = (0.644, 0.338)
 # Where the dialog's title, its "Consume 50 Crystals to recharge 60 Aether" line and its "Remaining 8/8" count read.
 DIALOG_TITLE = (0.30, 0.10, 0.70, 0.17)
 OFFER_LINE = (0.20, 0.50, 0.80, 0.55)
@@ -106,7 +108,7 @@ def read_offer(boxes, width: int, height: int) -> Offer | None:
 
 
 def open_offer(task) -> Offer:
-    """Open the Recharge Aether dialog from the home screen and read it.
+    """Open the Recharge Aether dialog from the home screen, pick Crystals as the method and read it.
 
     Args:
         task: The running task.
@@ -120,6 +122,7 @@ def open_offer(task) -> Offer:
     go_home(task)
     tap(task, AETHER_PLUS)
     wait_text(task, ("Recharge Aether",), DIALOG_TITLE)
+    tap(task, CRYSTAL_TILE)
     for _ in looks(task, READ_LIMIT):
         offer = read_offer(task.all_texts, task.width, task.height)
         if offer is not None:
