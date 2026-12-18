@@ -47,6 +47,19 @@ MEMORY_RESULT = [("223/320+", 0.943, 0.048), ("Reward", 0.606, 0.579), ("Applyin
                  ("Retry", 0.615, 0.919), ("60", 0.736, 0.918), ("Confirm", 0.918, 0.918)]
 
 
+def strip(selected, top):
+    """Lay out the difficulty strip, which keeps the selected number at the same place and shows three either side.
+
+    Args:
+        selected: The selected difficulty.
+        top: The highest number the strip draws.
+
+    Returns:
+        The strip's numbers as `(text, x, y)`.
+    """
+    return [(str(n), training.SELECTED_X + (n - selected) * training.STEP, training.STRIP_Y) for n in range(max(1, selected - 3), min(top, selected + 3) + 1)]
+
+
 def game_for(price="20", prep=False, result=RESULT, **config):
     """Build a game that can reach Growth and Potential, where Potential's list never shows Void.
 
@@ -169,6 +182,18 @@ class TestFights(unittest.TestCase):
             with self.subTest(shown=shown):
                 boxes = [FakeBox(text, x, 0.294) for text, x in reads]
                 self.assertEqual(shown, training.shown_difficulty(boxes, WIDTH, HEIGHT))
+
+    def test_highest_climbs_from_where_the_stage_was_left(self):
+        # Each stage keeps its last difficulty, so Highest has to climb, and a number a tap does not select is locked.
+        ten = (training.SELECTED_X + 3 * training.STEP, training.STRIP_Y)
+        for start, screens, end in (("7", {"7": (strip(7, 10), [(ten, "10")]), "10": (strip(10, 10), [])}, "10"),
+                                    ("9", {"9": (strip(9, 10), [])}, "9")):
+            with self.subTest(start=start):
+                game = FakeGame(screens, start)
+                with mock.patch.object(daily_screens, "time", game):
+                    daily_screens.look(game)
+                    training.set_difficulty(game, HIGHEST)
+                self.assertEqual(end, game.screen)
 
     def test_the_fight_waits_for_the_planned_price(self):
         # The stage remembers its last efficiency, so a price still showing 6 runs would spend 120 Aether on a fight sized for 20.
