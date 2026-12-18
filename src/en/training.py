@@ -229,6 +229,23 @@ def open_stage(task, stage: Stage) -> None:
     raise StageMissing(f"{stage.label} did not show in {MAX_STEPS} drags")
 
 
+def settle_strip(task) -> None:
+    """Look until the difficulty strip reads the same twice in a row.
+
+    A stage scrolls its strip to the last difficulty fought as it opens, and a frame taken mid-scroll can show a number that is not the one
+    it settles on. A strip that never reads the same twice is left to `set_difficulty` after `READ_LIMIT`.
+
+    Args:
+        task: The running task, on Team Formation.
+    """
+    last = ()
+    for _ in looks(task, READ_LIMIT):
+        shown = (shown_difficulty(task.all_texts, task.width, task.height),)
+        if shown == last:
+            return
+        last = shown
+
+
 def set_difficulty(task, wanted: str) -> None:
     """Select the difficulty the settings ask for on Team Formation.
 
@@ -239,6 +256,7 @@ def set_difficulty(task, wanted: str) -> None:
     Raises:
         JobFailed: If the number cannot be selected, such as one the account has not unlocked.
     """
+    settle_strip(task)
     last = None
     for _ in range(MAX_STEPS):
         shown = shown_difficulty(task.all_texts, task.width, task.height)

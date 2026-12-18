@@ -91,6 +91,17 @@ def game_for(price="20", prep=False, result=RESULT, **config):
     return FakeGame(screens, "home", {DIFFICULTY: HIGHEST, **slots, **config})
 
 
+class ScrollingGame(FakeGame):
+    """A game whose "opening" screen turns into "settled" once it has been read, as a stage's strip scrolls while it opens."""
+
+    def ocr(self, *region, box=None, frame=None, frame_processor=None):
+        """Read the screen, moving on from "opening" afterwards."""
+        boxes = super().ocr(*region, box=box, frame=frame, frame_processor=frame_processor)
+        if self.screen == "opening":
+            self.screen = "settled"
+        return boxes
+
+
 class TestRefillPrices(unittest.TestCase):
     """The Crystal cost the settings warn about, which has to be the game's real price or the warning lies."""
 
@@ -194,6 +205,15 @@ class TestFights(unittest.TestCase):
                     daily_screens.look(game)
                     training.set_difficulty(game, HIGHEST)
                 self.assertEqual(end, game.screen)
+
+    def test_highest_waits_for_the_strip_to_stop_scrolling(self):
+        # Seen live: the first frame of a stage last fought at 7 can show 10 centred with nothing higher, which reads as already highest.
+        ten = (training.SELECTED_X + 3 * training.STEP, training.STRIP_Y)
+        game = ScrollingGame({"opening": (strip(10, 10), []), "settled": (strip(7, 10), [(ten, "10")]), "10": (strip(10, 10), [])}, "opening")
+        with mock.patch.object(daily_screens, "time", game):
+            daily_screens.look(game)
+            training.set_difficulty(game, HIGHEST)
+        self.assertEqual("10", game.screen)
 
     def test_the_fight_waits_for_the_planned_price(self):
         # The stage remembers its last efficiency, so a price still showing 6 runs would spend 120 Aether on a fight sized for 20.
