@@ -24,6 +24,7 @@ from src.en.overrides import HIGHEST
 from src.en.overrides import OFF
 from src.en.overrides import REFILLS
 from src.en.overrides import SLOTS
+from src.en.refills import AETHER
 from src.en.refills import buy_one
 from src.en.screen import frame_of
 from src.en.screen import in_region
@@ -64,8 +65,7 @@ EFFICIENCY = (0.70, 0.76, 0.97, 0.81)
 MINUS, PLUS = (0.695, 0.832), (0.969, 0.832)
 EFFICIENCY_CAP = (0.92, 0.81, 0.96, 0.85)
 EFFICIENCY_LINE = re.compile(r"Efficiency\D*(\d+)")
-# The Aether counter at the top right, Enter, and the price printed on it.
-AETHER = (0.88, 0.02, 0.99, 0.08)
+# Enter, and the price printed on it.
 ENTER = (0.723, 0.914)
 PRICE = (0.90, 0.89, 0.99, 0.94)
 # The result screen's Reward heading and its bottom bar, which holds Retry and Confirm. Reward reads at y 0.627, or 0.579 on Memory Fragments.
@@ -387,7 +387,7 @@ def run_slot(task, stage: Stage, runs: int) -> int:
         cap = (number_in(task, EFFICIENCY_CAP) or 1) if has_slider else 1
         size = fight_size(aether, stage.cost, cap, runs - done if runs else None)
         if not size:
-            if not buy_one(task, task.config.get(REFILLS, 0)):
+            if not buy_one(task, task.config.get(REFILLS, 0), stage.cost):
                 break
             # The dialog opens from home, so the stage is opened again, and the refill's Aether is not a fight that spent none.
             open_stage(task, stage)

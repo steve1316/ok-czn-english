@@ -19,6 +19,7 @@ from src.en.daily_screens import JobFailed  # noqa: E402
 from src.en.overrides import DIFFICULTY  # noqa: E402
 from src.en.overrides import HIGHEST  # noqa: E402
 from src.en.overrides import OFF  # noqa: E402
+from src.en.overrides import REFILLS  # noqa: E402
 from src.en.overrides import SLOTS  # noqa: E402
 from tests.fakes import FakeBox  # noqa: E402
 from tests.fakes import FakeGame  # noqa: E402
@@ -32,8 +33,8 @@ AREAS = [("Combat Training", 0.158, 0.046), ("Growth", 0.127, 0.167), ("Combatan
 # Team Formation for Unit at difficulty 10 and efficiency 1, with 380 Aether held. `{}` is the price Enter shows.
 TEAM = [("Team Formation", 0.155, 0.045), ("380/320+", 0.944, 0.046), ("Growth", 0.708, 0.103), ("Unit", 0.700, 0.154), ("8", 0.735, 0.294),
         ("9", 0.783, 0.295), ("Combat Efficiency: 1", 0.832, 0.788), ("6", 0.942, 0.831), ("Enter", 0.723, 0.914), ("{}", 0.946, 0.913)]
-# The Recharge Aether dialog as it opens on the first refill of the day. `{offer}` and `{left}` are its two lines that matter.
-RECHARGE = [("320/320+", 0.944, 0.045), ("Recharge Aether", 0.502, 0.136), ("{offer}", 0.501, 0.529), ("Remaining", 0.407, 0.625),
+# The Recharge Aether dialog as it opens on the first refill of the day. `{aether}`, `{offer}` and `{left}` are its lines that matter.
+RECHARGE = [("{aether}", 0.944, 0.045), ("Recharge Aether", 0.502, 0.136), ("{offer}", 0.501, 0.529), ("Remaining", 0.407, 0.625),
             ("{left}", 0.616, 0.623), ("8", 0.711, 0.693), ("Cancel", 0.352, 0.803), ("Confirm", 0.667, 0.802)]
 # The warning before a fight whose team is under the recommended level, as it showed live on Memory Fragments.
 PREP = [("Battle Prep Confirmation", 0.501, 0.169), ("Recommended Lv. 60", 0.501, 0.244), ("Tiphera", 0.360, 0.404),
@@ -92,14 +93,47 @@ def game_for(price="20", prep=False, result=RESULT, **config):
 
 
 class ScrollingGame(FakeGame):
-    """A game whose "opening" screen turns into "settled" once it has been read, as a stage's strip scrolls while it opens."""
+    """A game whose screens in `moves` turn into the next once they have been read, as a stage's strip scrolls while it opens."""
+
+    def __init__(self, screens, start, moves, config=None):
+        """Build the game.
+
+        Args:
+            screens: Screen name -> `(texts, taps)`, as `FakeGame` takes them.
+            start: The screen it starts on.
+            moves: Screen name -> the screen it shows after one read.
+            config: The task's settings.
+        """
+        super().__init__(screens, start, config)
+        self.moves = moves
 
     def ocr(self, *region, box=None, frame=None, frame_processor=None):
-        """Read the screen, moving on from "opening" afterwards."""
+        """Read the screen, moving on to the next one afterwards."""
         boxes = super().ocr(*region, box=box, frame=frame, frame_processor=frame_processor)
-        if self.screen == "opening":
-            self.screen = "settled"
+        self.screen = self.moves.get(self.screen, self.screen)
         return boxes
+
+
+class StockedGame(FakeGame):
+    """A game where Confirm in the refill dialog buys, swapping in the screens `bought` gives as they read after the purchase."""
+
+    def __init__(self, screens, start, bought, config=None):
+        """Build the game.
+
+        Args:
+            screens: Screen name -> `(texts, taps)`, as `FakeGame` takes them.
+            start: The screen it starts on.
+            bought: Screen name -> `(texts, taps)` for the screens a purchase changes.
+            config: The task's settings.
+        """
+        super().__init__(screens, start, config)
+        self.bought = bought
+
+    def click(self, x, y, after_sleep=0):
+        """Tap a point, buying a refill when it is the dialog's Confirm."""
+        if self.screen == "dialog" and (x, y) == refills.CONFIRM:
+            self.screens.update(self.bought)
+        super().click(x, y, after_sleep)
 
 
 class TestRefillPrices(unittest.TestCase):
@@ -116,36 +150,70 @@ class TestRefillPrices(unittest.TestCase):
                 self.assertEqual(words, refills.refill_warning(count))
 
 
-def recharge_game(offer="Consume50 Crystals to recharge 60 Aether", left="8/8"):
-    """Build a game whose home screen opens the Recharge Aether dialog on a held item, and which reads the same after a purchase.
+def dialog_of(offer="Consume50 Crystals to recharge 60 Aether", left="8/8", aether="12/320+"):
+    """Lay out the Recharge Aether dialog with Crystals picked.
 
     Args:
         offer: The dialog's "Consume ... to recharge ..." line.
         left: The dialog's "Remaining" count.
+        aether: The Aether counter above it, low by default since the dialog only opens when a run costs more than is held.
+
+    Returns:
+        The dialog screen as `(texts, taps)`.
+    """
+    return [(text.format(offer=offer, left=left, aether=aether), x, y) for text, x, y in RECHARGE], [(refills.CONFIRM, "home"), (refills.CANCEL, "home")]
+
+
+def recharge_screens(home, **dialog):
+    """Lay out the way from the home screen to the Recharge Aether dialog, which opens on a held item first.
+
+    Args:
+        home: The home screen's other taps.
+        **dialog: How the dialog reads, as `dialog_of` takes it.
+
+    Returns:
+        Screen name -> `(texts, taps)`.
+    """
+    return {"home": (HOME[0], [*home, (refills.AETHER_PLUS, "items")]),
+            "items": (ITEM_METHOD, [(refills.CRYSTAL_TILE, "dialog"), (refills.CONFIRM, "home"), (refills.CANCEL, "home")]),
+            "dialog": dialog_of(**dialog)}
+
+
+def recharge_game(misread=None, after=None, **dialog):
+    """Build a game whose home screen opens the Recharge Aether dialog, which reads the same after a purchase unless `after` is given.
+
+    Args:
+        misread: A "Remaining" count the dialog's first look reads before its real one.
+        after: The "Remaining" count once Confirm has bought a refill.
+        **dialog: How the dialog reads, as `dialog_of` takes it.
 
     Returns:
         The game, on the home screen.
     """
-    dialog = [(text.format(offer=offer, left=left), x, y) for text, x, y in RECHARGE]
-    screens = {"home": (HOME[0], [*HOME[1], (refills.AETHER_PLUS, "items")]),
-               "items": (ITEM_METHOD, [(refills.CRYSTAL_TILE, "dialog"), (refills.CONFIRM, "home"), (refills.CANCEL, "home")]),
-               "dialog": (dialog, [(refills.CONFIRM, "home"), (refills.CANCEL, "home")])}
+    screens = recharge_screens(HOME[1], **dialog)
+    if misread is not None:
+        screens["items"] = (ITEM_METHOD, [(refills.CRYSTAL_TILE, "misread")])
+        screens["misread"] = dialog_of(**{**dialog, "left": misread})
+        return ScrollingGame(screens, "home", {"misread": "dialog"})
+    if after is not None:
+        return StockedGame(screens, "home", {"dialog": dialog_of(**{**dialog, "left": after})})
     return FakeGame(screens, "home")
 
 
-def buy(game, wanted):
+def buy(game, wanted, need=20):
     """Try to buy one refill.
 
     Args:
         game: The game, from `recharge_game`.
         wanted: The Aether Refills setting.
+        need: The Aether one run of the stage costs.
 
     Returns:
         What `buy_one` answered, or the `JobFailed` it raised.
     """
     with mock.patch.object(daily_screens, "time", game):
         try:
-            return refills.buy_one(game, wanted)
+            return refills.buy_one(game, wanted, need)
         except JobFailed as reason:
             return reason
 
@@ -154,23 +222,36 @@ class TestRefills(unittest.TestCase):
     """The only place Crystals are spent, so every check before Confirm has to hold."""
 
     def test_the_offer_is_read_off_the_dialog(self):
-        boxes = [FakeBox(text.format(offer="Consume50 Crystals to recharge 60 Aether", left="8/8"), x, y) for text, x, y in RECHARGE]
-        self.assertEqual(refills.Offer(50, 60, 8, 8), refills.read_offer(boxes, WIDTH, HEIGHT))
+        boxes = [FakeBox(text, x, y) for text, x, y in dialog_of()[0]]
+        self.assertEqual(refills.Offer(50, 60, 8, 8, 12), refills.read_offer(boxes, WIDTH, HEIGHT))
 
     def test_no_confirm_on_a_mismatch(self):
-        for offer, left in (("Consume70 Crystals to recharge 60 Aether", "8/8"), ("Consume 740 Crystals to recharge 480 Aether", "8/8"),
-                            ("Consume50 to recharge 60 Aether", "8/8"), ("Consume50 Crystals to recharge 60 Aether", "")):
-            with self.subTest(offer=offer, left=left):
-                game = recharge_game(offer, left)
+        # Aether enough for a run means the read that sent the job here was wrong, so no refill is needed.
+        for dialog in ({"offer": "Consume70 Crystals to recharge 60 Aether"}, {"offer": "Consume 740 Crystals to recharge 480 Aether"},
+                       {"offer": "Consume50 to recharge 60 Aether"}, {"left": ""}, {"aether": "380/320+"}):
+            with self.subTest(**dialog):
+                game = recharge_game(**dialog)
                 self.assertIsInstance(buy(game, 8), JobFailed)
                 self.assertNotIn(("dialog", refills.CONFIRM), game.taps)
                 self.assertIn(("dialog", refills.CANCEL), game.taps)
 
     def test_refills_bought_by_hand_count(self):
         # The setting is a daily total, so two bought by hand already use up a setting of 2.
-        game = recharge_game("Consume70 Crystals to recharge 60 Aether", "6/8")
+        game = recharge_game(offer="Consume70 Crystals to recharge 60 Aether", left="6/8")
         self.assertIs(False, buy(game, 2))
         self.assertEqual([("dialog", refills.CANCEL)], [tap for tap in game.taps if tap[0] == "dialog"])
+
+    def test_a_count_misread_once_buys_nothing(self):
+        # The prices come in pairs, so a 7/8 misread as 8/8 still shows the price expected and only a second read catches it.
+        game = recharge_game(misread="8/8", left="7/8")
+        self.assertIs(False, buy(game, 1))
+        self.assertNotIn(("misread", refills.CONFIRM), game.taps)
+        self.assertNotIn(("dialog", refills.CONFIRM), game.taps)
+
+    def test_a_purchase_the_count_shows_is_bought(self):
+        game = recharge_game(after="7/8")
+        self.assertIs(True, buy(game, 1))
+        self.assertEqual(1, game.taps.count(("dialog", refills.CONFIRM)))
 
     def test_confirm_is_pressed_once(self):
         # A count that did not fall may still be a purchase that went through, so it is never pressed again.
@@ -209,7 +290,8 @@ class TestFights(unittest.TestCase):
     def test_highest_waits_for_the_strip_to_stop_scrolling(self):
         # Seen live: the first frame of a stage last fought at 7 can show 10 centred with nothing higher, which reads as already highest.
         ten = (training.SELECTED_X + 3 * training.STEP, training.STRIP_Y)
-        game = ScrollingGame({"opening": (strip(10, 10), []), "settled": (strip(7, 10), [(ten, "10")]), "10": (strip(10, 10), [])}, "opening")
+        game = ScrollingGame({"opening": (strip(10, 10), []), "settled": (strip(7, 10), [(ten, "10")]), "10": (strip(10, 10), [])}, "opening",
+                             {"opening": "settled"})
         with mock.patch.object(daily_screens, "time", game):
             daily_screens.look(game)
             training.set_difficulty(game, HIGHEST)
@@ -236,6 +318,18 @@ class TestFights(unittest.TestCase):
         with mock.patch.object(daily_screens, "time", game):
             self.assertEqual(1, training.run_slot(game, training.STAGES["Growth: Unit"], 1))
         self.assertEqual(1, game.taps.count(("prep", training.PREP_TICK)))
+
+    def test_a_refill_reopens_the_stage_and_fights(self):
+        # The dialog opens from home, so the stage has to be found again, and the Aether the refill adds is not a fight that spent none.
+        game = game_for(**{REFILLS: 1})
+        team, taps = game.screens["team"]
+        low, refilled = ([(text.replace("380", held), x, y) for text, x, y in team] for held in ("12", "72"))
+        game = StockedGame({**game.screens, **recharge_screens(game.screens["home"][1]), "team": (low, taps)}, "home",
+                           {"team": (refilled, taps), "dialog": dialog_of(left="7/8", aether="72/320+")}, game.config)
+        with mock.patch.object(daily_screens, "time", game):
+            self.assertEqual(1, training.run_slot(game, training.STAGES["Growth: Unit"], 1))
+        self.assertEqual(1, game.taps.count(("dialog", refills.CONFIRM)))
+        self.assertEqual(1, game.taps.count(("team", training.ENTER)))
 
     def test_nothing_picked_is_not_a_failure(self):
         # Every slot starts Off, and a fresh install must not walk into Simulation or fail the day for it.
