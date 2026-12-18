@@ -68,8 +68,8 @@ EFFICIENCY_LINE = re.compile(r"Efficiency\D*(\d+)")
 AETHER = (0.88, 0.02, 0.99, 0.08)
 ENTER = (0.723, 0.914)
 PRICE = (0.90, 0.89, 0.99, 0.94)
-# The result screen's Reward heading and its bottom bar, which holds Retry and Confirm.
-REWARD = (0.50, 0.58, 0.72, 0.67)
+# The result screen's Reward heading and its bottom bar, which holds Retry and Confirm. Reward reads at y 0.627, or 0.579 on Memory Fragments.
+REWARD = (0.50, 0.54, 0.72, 0.67)
 RESULT_BAR = (0.50, 0.88, 1.0, 0.96)
 # The warning Enter opens when the team is under the recommended level, its "Do not show again today" box and its Enter.
 PREP_TITLE, PREP_HEAD = "Battle Prep Confirmation", (0.30, 0.12, 0.70, 0.22)

@@ -39,14 +39,18 @@ RECHARGE = [("320/320+", 0.944, 0.045), ("Recharge Aether", 0.502, 0.136), ("{of
 PREP = [("Battle Prep Confirmation", 0.501, 0.169), ("Recommended Lv. 60", 0.501, 0.244), ("Tiphera", 0.360, 0.404),
         ("Do not show again today", 0.520, 0.721), ("Cancel", 0.347, 0.830), ("Enter", 0.666, 0.831)]
 RESULT = [("380/320+", 0.943, 0.047), ("Reward", 0.607, 0.627), ("Retry", 0.615, 0.919), ("20", 0.736, 0.918), ("Confirm", 0.917, 0.917)]
+# Memory Fragments' result, whose Reward heading sits higher to fit the auto-acquisition line under it.
+MEMORY_RESULT = [("223/320+", 0.943, 0.048), ("Reward", 0.606, 0.579), ("Applying Memory Fragment Auto Acquisition settings.", 0.678, 0.627),
+                 ("Retry", 0.615, 0.919), ("60", 0.736, 0.918), ("Confirm", 0.918, 0.918)]
 
 
-def game_for(price="20", prep=False, **config):
+def game_for(price="20", prep=False, result=RESULT, **config):
     """Build a game that can reach Growth and Potential, where Potential's list never shows Void.
 
     Args:
         price: What Enter's price reads on Team Formation.
         prep: Whether Enter opens the low-level warning before the fight.
+        result: The result screen the fight ends on.
         **config: Settings on top of every stage slot being off.
 
     Returns:
@@ -65,7 +69,7 @@ def game_for(price="20", prep=False, **config):
                           [(training.DRAG_TO, "potential end"), (BACK, "home")]),
         "team": (team, [(training.ENTER, "prep" if prep else "result"), (BACK, "home")]),
         "prep": (PREP, [(training.PREP_TICK, "prep"), (training.PREP_ENTER, "result")]),
-        "result": (RESULT, [((0.917, 0.917), "team")]),
+        "result": (result, [((0.917, 0.917), "team")]),
     }
     slots = {key: value for stage, runs in SLOTS for key, value in ((stage, OFF), (runs, 0))}
     return FakeGame(screens, "home", {DIFFICULTY: HIGHEST, **slots, **config})
@@ -177,9 +181,9 @@ class TestFights(unittest.TestCase):
         self.assertIn("1 run", summary)
         self.assertEqual(1, game.taps.count(("team", training.ENTER)))
 
-    def test_the_low_level_warning_is_ticked_once_and_entered(self):
-        # The game asks before a fight with an under-levelled team. Left alone, the fight never starts and the job times out.
-        game = game_for(prep=True)
+    def test_a_memory_fragments_win_behind_the_level_warning_counts(self):
+        # As it ran live: the warning has to be entered or the fight never starts, and the higher Reward heading still means a win.
+        game = game_for(prep=True, result=MEMORY_RESULT)
         with mock.patch.object(daily_screens, "time", game):
             self.assertEqual(1, training.run_slot(game, training.STAGES["Growth: Unit"], 1))
         self.assertEqual(1, game.taps.count(("prep", training.PREP_TICK)))
