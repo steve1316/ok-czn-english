@@ -222,8 +222,10 @@ class TestRefills(unittest.TestCase):
     """The only place Crystals are spent, so every check before Confirm has to hold."""
 
     def test_the_offer_is_read_off_the_dialog(self):
-        boxes = [FakeBox(text, x, y) for text, x, y in dialog_of()[0]]
-        self.assertEqual(refills.Offer(50, 60, 8, 8, 12), refills.read_offer(boxes, WIDTH, HEIGHT))
+        game = FakeGame({"dialog": dialog_of()}, "dialog")
+        with mock.patch.object(daily_screens, "time", game):
+            daily_screens.look(game)
+        self.assertEqual(refills.Offer(50, 60, 8, 8, 12), refills.read_offer(game))
 
     def test_no_confirm_on_a_mismatch(self):
         # Aether enough for a run means the read that sent the job here was wrong, so no refill is needed.

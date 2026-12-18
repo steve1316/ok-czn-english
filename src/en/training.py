@@ -26,17 +26,13 @@ from src.en.overrides import REFILLS
 from src.en.overrides import SLOTS
 from src.en.refills import AETHER
 from src.en.refills import buy_one
-from src.en.screen import frame_of
 from src.en.screen import in_region
 from src.en.screen import lines_in
 from src.en.screen import text_in_region
-from src.en.story import AUTO_REGION
-from src.en.story import auto_off
-from src.en.story import BATTLE_AUTO_IMAGE
-from src.en.story import BATTLE_AUTO_SLOT
-from src.en.story import button_off
 from src.en.story import handle_fast_forward
 from src.en.story import tap
+from src.en.story import TEAM_TITLE_REGION as TITLE
+from src.en.story import turn_auto_on
 
 logger = Logger.get_logger(__name__)
 
@@ -46,8 +42,7 @@ SIMULATION = (0.875, 0.352)
 COMBAT_TRAINING = (0.144, 0.500)
 SIMULATION_CARDS = (0.0, 0.60, 1.0, 0.80)
 # Where a screen's title reads.
-TITLE = (0.0, 0.0, 0.35, 0.09)
-TEAM_TITLE = "Team Formation"
+TEAM_CAPTION = "Team Formation"
 # The area names down the left, and the stage names in the list beside them, which leaves out each stage's price.
 AREA_COLUMN = (0.0, 0.12, 0.30, 0.68)
 STAGE_LIST = (0.65, 0.12, 0.92, 1.0)
@@ -218,7 +213,7 @@ def open_stage(task, stage: Stage) -> None:
         found = next((box for box in boxes if fold(box.name) == wanted), None)
         if found is not None:
             tap_box(task, found)
-            wait_text(task, (TEAM_TITLE,), TITLE)
+            wait_text(task, (TEAM_CAPTION,), TITLE)
             return
         reads = [fold(box.name) for box in boxes]
         if reads == seen:
@@ -304,11 +299,7 @@ def keep_auto(task) -> None:
     Args:
         task: The running task, in a fight.
     """
-    frame = frame_of(task)
-    point = auto_off(frame) or button_off(frame, BATTLE_AUTO_IMAGE, AUTO_REGION, BATTLE_AUTO_SLOT)
-    if point is not None:
-        task.log_info("training Auto is off, turning it on")
-        tap(task, point)
+    turn_auto_on(task)
     handle_fast_forward(task)
 
 
@@ -333,7 +324,7 @@ def fight(task) -> None:
         confirm = text_in_region(task, "Confirm", RESULT_BAR)
         if confirm is not None and text_in_region(task, "Reward", REWARD) is not None:
             tap_box(task, confirm)
-            wait_text(task, (TEAM_TITLE,), TITLE, 15)
+            wait_text(task, (TEAM_CAPTION,), TITLE, 15)
             return
         unrewarded = unrewarded + 1 if confirm is not None else 0
         if unrewarded >= LOSS_LOOKS:
@@ -361,6 +352,21 @@ def aether_held(task) -> int:
     raise JobFailed("the Aether did not read")
 
 
+def open_at_difficulty(task, stage: Stage) -> None:
+    """Open a stage's Team Formation and set the difficulty the settings ask for.
+
+    Args:
+        task: The running task.
+        stage: The stage picked in the slot.
+
+    Raises:
+        StageMissing: If the stage is not in its list.
+        JobFailed: If a screen never shows.
+    """
+    open_stage(task, stage)
+    set_difficulty(task, task.config.get(DIFFICULTY, HIGHEST))
+
+
 def run_slot(task, stage: Stage, runs: int) -> int:
     """Open a stage and fight it until its runs are done or the Aether is gone, buying the refills the settings allow.
 
@@ -376,8 +382,7 @@ def run_slot(task, stage: Stage, runs: int) -> int:
         StageMissing: If the stage is not in its list.
         JobFailed: If any step fails, a fight included.
     """
-    open_stage(task, stage)
-    set_difficulty(task, task.config.get(DIFFICULTY, HIGHEST))
+    open_at_difficulty(task, stage)
     done, before = 0, None
     while not runs or done < runs:
         aether = aether_held(task)
@@ -392,8 +397,7 @@ def run_slot(task, stage: Stage, runs: int) -> int:
             if not buy_one(task, task.config.get(REFILLS, 0), stage.cost):
                 break
             # The dialog opens from home, so the stage is opened again, and the refill's Aether is not a fight that spent none.
-            open_stage(task, stage)
-            set_difficulty(task, task.config.get(DIFFICULTY, HIGHEST))
+            open_at_difficulty(task, stage)
             before = None
             continue
         if has_slider:

@@ -15,7 +15,7 @@ from src.en.daily_screens import JobFailed
 from src.en.daily_screens import looks
 from src.en.daily_screens import READ_LIMIT
 from src.en.daily_screens import wait_text
-from src.en.screen import in_region
+from src.en.screen import lines_in
 from src.en.story import tap
 
 logger = Logger.get_logger(__name__)
@@ -52,18 +52,6 @@ class Offer(NamedTuple):
     held: int
 
 
-def price_of(refill: int) -> int:
-    """Give the Crystal price of one of the day's refills.
-
-    Args:
-        refill: Which refill of the day, counted from 1, up to `len(PRICES)`.
-
-    Returns:
-        Its price in Crystals.
-    """
-    return PRICES[refill - 1]
-
-
 def cost_of(refills: int) -> int:
     """Give what the day's first refills cost together.
 
@@ -73,7 +61,7 @@ def cost_of(refills: int) -> int:
     Returns:
         Their total price in Crystals.
     """
-    return sum(price_of(refill) for refill in range(1, refills + 1))
+    return sum(PRICES[:refills])
 
 
 def refill_warning(refills: int) -> str:
@@ -91,21 +79,16 @@ def refill_warning(refills: int) -> str:
     return f"{refills} {noun} {verb} {cost_of(refills)} Crystals a day."
 
 
-def read_offer(boxes, width: int, height: int) -> Offer | None:
+def read_offer(task) -> Offer | None:
     """Read the Recharge Aether dialog.
 
     Args:
-        boxes: The current look's OCR boxes.
-        width: Screen width in pixels.
-        height: Screen height in pixels.
+        task: The running task, whose `all_texts` holds the current look.
 
     Returns:
         The offer, or None when its line or its count does not read in full.
     """
-    def text_in(region):
-        return " ".join(box.name for box in sorted(boxes, key=lambda box: box.x) if in_region(box, region, width, height))
-
-    found, count, held = OFFER.search(text_in(OFFER_LINE)), count_of(text_in(REMAINING)), count_of(text_in(AETHER))
+    found, count, held = OFFER.search(lines_in(task, OFFER_LINE)), count_of(lines_in(task, REMAINING)), count_of(lines_in(task, AETHER))
     if found is None or count is None or held is None:
         return None
     return Offer(int(found[1].replace(",", "")), int(found[2].replace(",", "")), count.left, count.cap, held.left)
@@ -129,7 +112,7 @@ def open_offer(task) -> Offer:
     tap(task, CRYSTAL_TILE)
     last = None
     for _ in looks(task, READ_LIMIT):
-        offer = read_offer(task.all_texts, task.width, task.height)
+        offer = read_offer(task)
         if offer is not None and offer == last:
             return offer
         last = offer
@@ -162,7 +145,7 @@ def buy_one(task, wanted: int, need: int) -> bool:
     if offer.held >= need:
         tap(task, CANCEL)
         raise JobFailed(f"the refill dialog shows {offer.held} Aether, enough for a run")
-    price = price_of(bought + 1)
+    price = PRICES[bought]
     if (offer.price, offer.aether) != (price, AETHER_PER_REFILL):
         tap(task, CANCEL)
         raise JobFailed(f"the refill offer was {offer.price} Crystals for {offer.aether} Aether, not {price} for {AETHER_PER_REFILL}")
