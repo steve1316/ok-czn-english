@@ -304,6 +304,14 @@ class TestFights(unittest.TestCase):
             training.run_slot(game, training.STAGES["Growth: Unit"], 1)
         self.assertNotIn(("team", training.ENTER), game.taps)
 
+    def test_a_stage_left_at_the_top_efficiency_still_fights_at_its_cap(self):
+        # Seen live: the slider's handle sits on the cap printed beside + when it is at the top, so the cap does not read.
+        game = game_for("120")
+        team, taps = game.screens["team"]
+        game.screens["team"] = ([(text.replace(": 1", ": 6"), x, y) for text, x, y in team if (text, x) != ("6", 0.942)], taps)
+        with mock.patch.object(daily_screens, "time", game):
+            self.assertEqual(6, training.run_slot(game, training.STAGES["Growth: Unit"], 6))
+
     def test_a_missing_stage_fails_only_its_slot(self):
         game = game_for(**{SLOTS[0][0]: "Potential: Void", SLOTS[1][0]: "Growth: Unit", SLOTS[1][1]: 1})
         with mock.patch.object(daily_screens, "time", game):

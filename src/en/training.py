@@ -383,8 +383,10 @@ def run_slot(task, stage: Stage, runs: int) -> int:
         aether = aether_held(task)
         if before is not None and aether >= before:
             raise JobFailed("the last fight spent no Aether")
-        has_slider = EFFICIENCY_LINE.search(lines_in(task, EFFICIENCY)) is not None
-        cap = (number_in(task, EFFICIENCY_CAP) or 1) if has_slider else 1
+        shown = EFFICIENCY_LINE.search(lines_in(task, EFFICIENCY))
+        has_slider = shown is not None
+        # The handle covers the cap printed beside + when it sits at the top, and then the efficiency shown is the cap.
+        cap = (number_in(task, EFFICIENCY_CAP) or int(shown[1])) if has_slider else 1
         size = fight_size(aether, stage.cost, cap, runs - done if runs else None)
         if not size:
             if not buy_one(task, task.config.get(REFILLS, 0), stage.cost):
