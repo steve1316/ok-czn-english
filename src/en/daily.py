@@ -15,6 +15,7 @@ from ok import TriggerTask
 from src.en import cafe
 from src.en import excursions
 from src.en import policy
+from src.en import training
 from src.en.daily_screens import JobFailed
 from src.en.dashboard import give_up
 from src.en.objectives import REWARDS
@@ -32,7 +33,6 @@ from src.en.overrides import SLOTS
 from src.en.overrides import TO_GO
 from src.en.overrides import TRAINING
 from src.en.refills import PRICES
-from src.en.training import STAGES
 
 # The difficulties Combat Training offers, by the number the game shows.
 DIFFICULTIES = [str(level) for level in range(1, 11)]
@@ -52,6 +52,8 @@ JOBS: list[Job] = [
     Job(GARDEN_CAFE, cafe.run),
     Job(POLICY_OFFICE, policy.run),
     Job(EXCURSIONS, excursions.run),
+    # After the Ark City jobs, so the cafe's Aether is spent too.
+    Job(TRAINING, training.run),
 ]
 
 
@@ -72,7 +74,7 @@ class DailyMode(TriggerTask):
         self.default_config[TRAINING] = True
         for stage, runs in SLOTS:
             self.default_config.update({stage: OFF, runs: 0})
-            self.config_type[stage] = {"type": "drop_down", "options": [OFF, *STAGES]}
+            self.config_type[stage] = {"type": "drop_down", "options": [OFF, *training.STAGES]}
             self.config_type[runs] = {"min": 0}
         self.default_config.update({DIFFICULTY: HIGHEST, REFILLS: 0})
         self.config_type[DIFFICULTY] = {"type": "drop_down", "options": [HIGHEST, *DIFFICULTIES]}

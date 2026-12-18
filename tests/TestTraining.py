@@ -1,16 +1,66 @@
-"""Check what the Aether refills setting warns it will cost in Crystals.
+"""Check how Combat Training sizes and starts its fights, and what the Aether refills setting warns it will cost in Crystals.
 
-The prices are the game's own, read off the refill dialog: 50, 50, 70, 70, 100, 100, 150, 150 Crystals for each of the day's 8 refills.
+The screen lines are the ones read off live captures, at the places they sat. The refill prices are the game's own, read off its dialog.
 """
 
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from src.en import daily_screens  # noqa: E402
 from src.en import refills  # noqa: E402
+from src.en import training  # noqa: E402
+from src.en.daily_screens import BACK  # noqa: E402
+from src.en.daily_screens import JobFailed  # noqa: E402
+from src.en.overrides import DIFFICULTY  # noqa: E402
+from src.en.overrides import HIGHEST  # noqa: E402
+from src.en.overrides import OFF  # noqa: E402
+from src.en.overrides import SLOTS  # noqa: E402
+from tests.fakes import FakeBox  # noqa: E402
+from tests.fakes import FakeGame  # noqa: E402
+from tests.fakes import HEIGHT  # noqa: E402
+from tests.fakes import HOME  # noqa: E402
+from tests.fakes import WIDTH  # noqa: E402
+
+# The area column, as Combat Training draws it beside every list.
+AREAS = [("Combat Training", 0.158, 0.046), ("Growth", 0.127, 0.167), ("Combatants", 0.138, 0.277), ("Partners", 0.124, 0.389),
+         ("Potential", 0.125, 0.500), ("Memory Fragments", 0.163, 0.612)]
+# Team Formation for Unit at difficulty 10 and efficiency 1, with 380 Aether held. `{}` is the price Enter shows.
+TEAM = [("Team Formation", 0.155, 0.045), ("380/320+", 0.944, 0.046), ("Growth", 0.708, 0.103), ("Unit", 0.700, 0.154), ("8", 0.735, 0.294),
+        ("9", 0.783, 0.295), ("Combat Efficiency: 1", 0.832, 0.788), ("6", 0.942, 0.831), ("Enter", 0.723, 0.914), ("{}", 0.946, 0.913)]
+RESULT = [("380/320+", 0.943, 0.047), ("Reward", 0.607, 0.627), ("Retry", 0.615, 0.919), ("20", 0.736, 0.918), ("Confirm", 0.917, 0.917)]
+
+
+def game_for(price="20", **config):
+    """Build a game that can reach Growth and Potential, where Potential's list never shows Void.
+
+    Args:
+        price: What Enter's price reads on Team Formation.
+        **config: Settings on top of every stage slot being off.
+
+    Returns:
+        The game, on the home screen.
+    """
+    potential = [f"Potential Materials - {name}" for name in ("Passion", "Order", "Instinct", "Justice")]
+    team = [(text.format(price), x, y) for text, x, y in TEAM]
+    screens = {
+        "home": (HOME[0], [*HOME[1], (training.SIMULATION, "simulation")]),
+        "simulation": ([("Simulation", 0.129, 0.045), ("Combat Training", 0.144, 0.690)], [(training.COMBAT_TRAINING, "growth")]),
+        "growth": ([*AREAS, ("Unit", 0.684, 0.252), ("Combatant Level Up Materials", 0.779, 0.444)],
+                   [((0.125, 0.500), "potential"), ((0.684, 0.252), "team"), (BACK, "home")]),
+        "potential": ([*AREAS, *((name, 0.78, y) for name, y in zip(potential, (0.252, 0.444, 0.636)))],
+                      [(training.DRAG_TO, "potential end"), (BACK, "home")]),
+        "potential end": ([*AREAS, *((name, 0.78, y) for name, y in zip(potential[1:], (0.252, 0.444, 0.636)))],
+                          [(training.DRAG_TO, "potential end"), (BACK, "home")]),
+        "team": (team, [(training.ENTER, "result"), (BACK, "home")]),
+        "result": (RESULT, [((0.917, 0.917), "team")]),
+    }
+    slots = {key: value for stage, runs in SLOTS for key, value in ((stage, OFF), (runs, 0))}
+    return FakeGame(screens, "home", {DIFFICULTY: HIGHEST, **slots, **config})
 
 
 class TestRefillPrices(unittest.TestCase):
@@ -25,6 +75,43 @@ class TestRefillPrices(unittest.TestCase):
         for count, words in ((0, ""), (1, "1 refill costs 50 Crystals a day."), (4, "4 refills cost 240 Crystals a day.")):
             with self.subTest(count=count):
                 self.assertEqual(words, refills.refill_warning(count))
+
+
+class TestFights(unittest.TestCase):
+    """How many runs go into each fight, and the checks made before Enter spends them."""
+
+    def test_a_fight_takes_as_many_runs_as_the_aether_cap_and_count_allow(self):
+        for aether, cost, cap, runs_left, size in ((380, 20, 6, None, 6), (50, 20, 6, None, 2), (380, 20, 6, 3, 3), (19, 20, 6, None, 0), (380, 60, 1, None, 1)):
+            with self.subTest(aether=aether, cost=cost, cap=cap, runs_left=runs_left):
+                self.assertEqual(size, training.fight_size(aether, cost, cap, runs_left))
+
+    def test_the_difficulty_is_read_from_its_neighbours(self):
+        # The selected number is drawn large and often does not read, so it has to come from the ones around it.
+        for reads, shown in (([("3", 0.688), ("5", 0.783), ("8", 0.928)], 6), ([("8", 0.735), ("9", 0.783)], 10)):
+            with self.subTest(shown=shown):
+                boxes = [FakeBox(text, x, 0.294) for text, x in reads]
+                self.assertEqual(shown, training.shown_difficulty(boxes, WIDTH, HEIGHT))
+
+    def test_the_fight_waits_for_the_planned_price(self):
+        # The stage remembers its last efficiency, so a price still showing 6 runs would spend 120 Aether on a fight sized for 20.
+        game = game_for("120")
+        with mock.patch.object(daily_screens, "time", game), self.assertRaises(JobFailed):
+            training.run_slot(game, training.STAGES["Growth: Unit"], 1)
+        self.assertNotIn(("team", training.ENTER), game.taps)
+
+    def test_a_missing_stage_fails_only_its_slot(self):
+        game = game_for(**{SLOTS[0][0]: "Potential: Void", SLOTS[1][0]: "Growth: Unit", SLOTS[1][1]: 1})
+        with mock.patch.object(daily_screens, "time", game):
+            summary = training.run(game)
+        self.assertIn("Potential: Void", summary)
+        self.assertIn("1 run", summary)
+        self.assertEqual(1, game.taps.count(("team", training.ENTER)))
+
+    def test_nothing_picked_is_not_a_failure(self):
+        # Every slot starts Off, and a fresh install must not walk into Simulation or fail the day for it.
+        game = game_for()
+        self.assertEqual("no stage picked", training.run(game))
+        self.assertEqual([], game.taps)
 
 
 if __name__ == "__main__":
