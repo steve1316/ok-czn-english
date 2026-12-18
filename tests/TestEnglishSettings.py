@@ -361,7 +361,7 @@ class TestSeasonSections(unittest.TestCase):
         cls.qt_app = QApplication.instance() or QApplication([])
         og.app = EchoApp()
         sections.apply()
-        config_form = import_ui("tasks.config_form", "ConfigForm")
+        config_form = cls.config_form = import_ui("tasks.config_form", "ConfigForm")
         assert config_form is not None, "ok-script no longer provides ConfigForm"
         default = {"进入商店": False, shop.BUY_CARDS: True, "指定面具卡牌": "", "面具卡牌刻印": "", "几轮后停止(0为不停止)": 0,
                    zero_system.CODEX: zero_system.ANY, zero_system.CODEX_SEASON: zero_system.ANY}
@@ -457,6 +457,23 @@ class TestSeasonSections(unittest.TestCase):
         finally:
             codex_row.update_config(zero_system.ANY)
         self.assertEqual(zero_system.SEASON_OPTIONS, season_row.options)
+
+    def test_the_refills_row_warns_what_it_costs_in_crystals(self):
+        # Refills spend premium currency, so a count above zero has to say what it costs right under the row.
+        from ok.util.config import Config
+
+        default = {overrides.REFILLS: 0, overrides.DIFFICULTY: overrides.HIGHEST}
+        config_type = {overrides.REFILLS: {"min": 0, "max": 8}, overrides.DIFFICULTY: {"type": "drop_down", "options": [overrides.HIGHEST, "1"]}}
+        card = self.config_form(None, Config("Warned", default, folder=self.folder.name), default, {}, config_type)
+        refills_row = card.config_widget_by_key[overrides.REFILLS]
+        warning = getattr(refills_row, row_hints.WARNING_ATTR)
+        self.assertTrue(warning.isHidden())
+        refills_row.update_config(4)
+        self.assertFalse(warning.isHidden())
+        self.assertEqual("4 refills cost 240 Crystals a day.", warning.text())
+        refills_row.update_config(0)
+        self.assertTrue(warning.isHidden())
+        self.assertIsNone(getattr(card.config_widget_by_key[overrides.DIFFICULTY], row_hints.WARNING_ATTR, None))
 
 
 class TestSettingsForm(unittest.TestCase):
