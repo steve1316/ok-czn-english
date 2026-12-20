@@ -51,6 +51,8 @@ SCREENS = {
     # An equipment pick whose names carry "Command", and the home screen with a notice covering all but its caption.
     "equipment": ([("The Final Command", 0.85, 0.5), ("Tactical Command", 0.85, 0.27), ("Select", 0.9, 0.9)], []),
     "covered home": ([("Operational Command", 0.834, 0.268), ("Notice", 0.5, 0.2), ("Close", 0.5, 0.8)], []),
+    # The home screen faded to its screensaver, which shows no text.
+    "screensaver": ([], [(daily_screens.WAKE, "home")]),
 }
 
 
@@ -151,6 +153,22 @@ class TestRegularChaos(unittest.TestCase):
                 self.assertEqual(game.taps, [])
                 self.assertEqual(game.drags, [])
                 self.assertEqual(game.all_texts, chaos_read)
+
+    def test_a_run_started_on_the_screensaver_wakes_it(self):
+        game = game_on("screensaver")
+        handled, _ = run_handler(game)
+        self.assertTrue(handled)
+        self.assertEqual(game.taps, [("screensaver", daily_screens.WAKE)])
+        self.assertEqual(game.screen, "home")
+
+    def test_a_blank_frame_that_fills_in_is_left_alone(self):
+        """A loading screen mid-run is blank for a moment, and a tap there could land on the map it gives way to."""
+        game = game_on("The Foretold Ruin")
+        game.all_texts = []
+        handled, _ = run_handler(game)
+        self.assertFalse(handled)
+        self.assertEqual(game.taps, [])
+        self.assertEqual(game.all_texts, [])
 
     def test_a_map_never_found_stops_the_mode(self):
         screens = {**SCREENS, "maps": (FIRST_VIEW, [])}

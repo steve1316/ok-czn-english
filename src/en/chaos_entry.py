@@ -10,6 +10,7 @@ from ok import Logger
 
 from src.en.daily_screens import HOME_MENU
 from src.en.daily_screens import JobFailed
+from src.en.daily_screens import WAKE
 from src.en.daily_screens import at_home
 from src.en.daily_screens import look
 from src.en.daily_screens import looks
@@ -36,6 +37,8 @@ logger = Logger.get_logger(__name__)
 HOME_MARKS = ("rational Command", "故事")
 # Seconds of raw looks for the home screen to read whole.
 HOME_WAIT = 3
+# How long a frame stays textless before it is taken for the home screensaver. A loading screen fills in well inside this.
+BLANK_WAIT = 5
 MANIFESTATION = "Chaos Manifestation"
 # The map screen's Enter button, which Chaos's own pass reads as 进入.
 ENTER = ("Enter", "进入")
@@ -248,6 +251,23 @@ def walk_event(task) -> None:
     raise JobFailed(NO_EVENT_CHAOS)
 
 
+def wake(task) -> bool:
+    """Tap the home screensaver awake when a textless frame stays that way, as it does when a run is started after the game sat idle.
+
+    Args:
+        task: The running Chaos task, whose `all_texts` came back empty this tick.
+
+    Returns:
+        True when it tapped, False when text showed up in time.
+    """
+    if seek(task, lambda task: task.all_texts or None, BLANK_WAIT) is not None:
+        # Leave the empty read in place rather than the raw English one, so the next tick reads the screen through `ocr.po` again.
+        task.all_texts = []
+        return False
+    tap(task, WAKE)
+    return True
+
+
 def handle_chaos_entry(task) -> bool:
     """Walk a run that is on the home screen to the Chaos the settings pick.
 
@@ -255,8 +275,10 @@ def handle_chaos_entry(task) -> bool:
         task: The running Chaos task, whose `all_texts` holds Chaos's own read of this tick.
 
     Returns:
-        True when the run was on the home screen, whether or not the walk got there. False anywhere else.
+        True when the run was on the home screen or its screensaver, whether or not the walk got there. False anywhere else.
     """
+    if not task.all_texts:
+        return wake(task)
     if not any(text_in_region(task, mark, HOME_MENU) for mark in HOME_MARKS):
         return False
     chaos_read = task.all_texts
