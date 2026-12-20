@@ -1,5 +1,5 @@
 """Check that a Chaos run started on the home screen walks to the picked Regular Chaos map or this week's Event Chaos, and that one started
-anywhere else is left alone.
+anywhere else is left alone. Also that Chaos and Sortie go home when they stop themselves.
 
 The screens are the lines read off the emulator at the places they sat, with the map list in the two positions a swipe moves it between.
 """
@@ -7,6 +7,7 @@ The screens are the lines read off the emulator at the places they sat, with the
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -18,11 +19,13 @@ import utils_sortie  # noqa: E402
 
 from src.en import chaos_entry  # noqa: E402
 from src.en import daily_screens  # noqa: E402
+from src.en import end_home  # noqa: E402
 from src.en import navigation  # noqa: E402
 from src.en.overrides import CHAOS_MAP  # noqa: E402
 from src.en.overrides import CHAOS_MAPS  # noqa: E402
 from src.en.overrides import CHAOS_TYPE  # noqa: E402
 from src.en.overrides import EVENT_CHAOS  # noqa: E402
+from src.en.daily_screens import JobFailed  # noqa: E402
 from src.en.overrides import REGULAR_CHAOS  # noqa: E402
 from tests.fakes import FakeBox  # noqa: E402
 from tests.fakes import FakeGame  # noqa: E402
@@ -227,6 +230,46 @@ class TestEventChaos(unittest.TestCase):
         self.assertIn("event lower", [screen for screen, _ in game.taps])
         give_up.assert_called_once()
         self.assertIn("No Event Chaos is running right now", give_up.call_args[0][1])
+
+
+class TestEndHome(unittest.TestCase):
+
+    def stop(self, name="ChaosMode", own_thread=True, current=True, home=None):
+        """Disable a stand-in mode through the wrapper, and record the trip home and the real disable.
+
+        Args:
+            name: The mode's class name.
+            own_thread: Whether `disable` is called on the executor's own thread.
+            current: Whether the mode is the executor's current task.
+            home: What the trip home raises, or None when it gets there.
+
+        Returns:
+            "home" and "disable" in the order they happened.
+        """
+        calls = []
+        task = type(name, (), {"enabled": True})()
+        task.executor = SimpleNamespace(is_executor_thread=lambda: own_thread, current_task=task if current else None)
+
+        def go_home(_):
+            calls.append("home")
+            if home is not None:
+                raise home
+
+        with mock.patch.object(end_home, "go_home", go_home):
+            end_home.homeward(lambda _: calls.append("disable"))(task)
+        return calls
+
+    def test_a_mode_that_stops_itself_ends_at_home(self):
+        # Not getting home must still stop the mode.
+        for name, home in (("ChaosMode", None), ("SortieMode", None), ("ChaosMode", JobFailed("x"))):
+            with self.subTest(name=name, home=home):
+                self.assertEqual(["home", "disable"], self.stop(name, home=home))
+
+    def test_a_mode_stopped_from_outside_or_story_stays_put(self):
+        # The Stop button and the MCP bridge stop from their own threads, and Chaos switches Sortie off as it starts.
+        for case in ({"name": "StoryMode"}, {"own_thread": False}, {"current": False}):
+            with self.subTest(**case):
+                self.assertEqual(["disable"], self.stop(**case))
 
 
 if __name__ == "__main__":
