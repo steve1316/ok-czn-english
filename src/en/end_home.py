@@ -7,8 +7,8 @@ also waits for the run to get back to its map, so the screens after the result, 
 
 from ok import Logger
 
-from src.en.chaos_entry import ENTER
-from src.en.chaos_entry import ENTER_CORNER
+from src.en.daily_screens import ENTER
+from src.en.daily_screens import ENTER_CORNER
 from src.en.daily_screens import go_home
 from src.en.handlers import loaded
 from src.en.handlers import register
@@ -17,8 +17,9 @@ from src.en.screen import text_in_region
 
 logger = Logger.get_logger(__name__)
 
-# The modes that end on the home screen, by class name.
-MODES = ("ChaosMode", "SortieMode")
+# The modes that end on the home screen, by class name. Chaos also holds its round-limit stop for its map.
+CHAOS = "ChaosMode"
+MODES = (CHAOS, "SortieMode")
 TAG = "end_home.at_rest"
 
 _patched = False
@@ -74,21 +75,11 @@ def stopping_at_rest(original):
     """
 
     def handle_auto_stop(task):
-        if type(task).__name__ == "ChaosMode" and not any(text_in_region(task, caption, ENTER_CORNER) for caption in ENTER):
+        if type(task).__name__ == CHAOS and not any(text_in_region(task, caption, ENTER_CORNER) for caption in ENTER):
             return False
         return original(task)
 
     return handle_auto_stop
-
-
-def install(utils) -> None:
-    """Hold Chaos's round-limit stop wherever the run reaches it.
-
-    Args:
-        utils: The loaded `utils` module, or None when it is not importable yet.
-    """
-    if utils is not None:
-        wrap(utils, "handle_auto_stop", stopping_at_rest, TAG)
 
 
 def apply():
@@ -99,5 +90,5 @@ def apply():
     from ok.task.task import TriggerTask
 
     TriggerTask.disable = homeward(TriggerTask.disable)
-    register(lambda: install(loaded("utils")))
+    register(lambda: wrap(loaded("utils"), "handle_auto_stop", stopping_at_rest, TAG))
     _patched = True

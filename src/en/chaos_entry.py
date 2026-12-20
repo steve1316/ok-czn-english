@@ -4,15 +4,16 @@ Upstream only plays a Chaos from that Chaos's own map screen, so a run started o
 Screens on the way are read in the English the client draws, not through `ocr.po`.
 """
 
-import re
-
 from ok import Logger
 
+from src.en.daily_screens import ENTER
+from src.en.daily_screens import ENTER_CORNER
 from src.en.daily_screens import HOME_MENU
 from src.en.daily_screens import JobFailed
 from src.en.daily_screens import WAKE
 from src.en.daily_screens import at_home
 from src.en.daily_screens import looks
+from src.en.daily_screens import seek
 from src.en.daily_screens import tap_box
 from src.en.daily_screens import wait_text
 from src.en.dashboard import give_up
@@ -23,6 +24,7 @@ from src.en.overrides import CHAOS_MAPS
 from src.en.overrides import CHAOS_TYPE
 from src.en.overrides import EVENT_CHAOS
 from src.en.overrides import REGULAR_CHAOS
+from src.en.quality import fold
 from src.en.screen import centre_of
 from src.en.screen import in_region
 from src.en.screen import text_in_region
@@ -39,9 +41,6 @@ HOME_WAIT = 3
 # How long a frame stays textless before it is taken for the home screensaver. A loading screen fills in well inside this.
 BLANK_WAIT = 5
 MANIFESTATION = "Chaos Manifestation"
-# The map screen's Enter button, which Chaos's own pass reads as 进入.
-ENTER = ("Enter", "进入")
-ENTER_CORNER = (0.8, 0.8, 1.0, 1.0)
 # A swipe across the map list. Left shows the maps further right.
 SWIPE_LEFT = (0.8, 0.55, 0.2, 0.55)
 SWIPE_RIGHT = (0.2, 0.55, 0.8, 0.55)
@@ -49,7 +48,6 @@ SWIPE_RIGHT = (0.2, 0.55, 0.8, 0.55)
 MAX_SWIPES = 3
 # Seconds to wait for the list to settle after a swipe.
 SWIPE_WAIT = 2
-NOT_LETTERS = re.compile(r"[^a-z0-9]")
 # The calendar icon with the star on the home screen, which opens the Event list.
 STAR = (0.777, 0.05)
 TITLE_BAR = (0.0, 0.0, 0.3, 0.1)
@@ -81,18 +79,6 @@ NO_EVENT_CHAOS = "No Event Chaos is running right now"
 _patched = False
 
 
-def folded(text: str) -> str:
-    """Fold text to its lowercase letters and digits, so an apostrophe OCR drops or bends still matches.
-
-    Args:
-        text: A map name, from the settings or off the screen.
-
-    Returns:
-        The folded text.
-    """
-    return NOT_LETTERS.sub("", text.casefold())
-
-
 def map_box(task, name: str):
     """Find a map's name in the current look.
 
@@ -103,26 +89,8 @@ def map_box(task, name: str):
     Returns:
         The OCR box of the name, or None when it is not on screen.
     """
-    wanted = folded(name)
-    return next((box for box in task.all_texts or [] if wanted in folded(box.name)), None)
-
-
-def seek(task, find, seconds: float):
-    """Keep looking until a finder answers or time runs out.
-
-    Args:
-        task: The running task.
-        find: Called with the task after each look. Returns what it found, or None.
-        seconds: How long to keep looking.
-
-    Returns:
-        What `find` last answered, None when it never found anything.
-    """
-    for _ in looks(task, seconds):
-        found = find(task)
-        if found is not None:
-            return found
-    return None
+    wanted = fold(name)
+    return next((box for box in task.all_texts or [] if wanted in fold(box.name)), None)
 
 
 def walk_regular(task, name: str) -> None:
@@ -159,10 +127,10 @@ def banners(task) -> list:
     Returns:
         The first caption line of each banner, top to bottom.
     """
-    headers = {folded(header) for header in EVENT_HEADERS}
+    headers = {fold(header) for header in EVENT_HEADERS}
     found = []
     for box in sorted(task.all_texts or [], key=lambda box: box.y):
-        if folded(box.name) in headers or not in_region(box, EVENT_COLUMN, task.width, task.height):
+        if fold(box.name) in headers or not in_region(box, EVENT_COLUMN, task.width, task.height):
             continue
         if found and centre_of(box, task.width, task.height)[1] - centre_of(found[-1], task.width, task.height)[1] < SAME_BANNER:
             continue
@@ -171,7 +139,7 @@ def banners(task) -> list:
 
 
 def swipe_list(task, path: tuple) -> None:
-    """Swipe the Event list and look until its banners hold still, so a tap lands where a banner rests and not where it sprang from.
+    """Swipe the Event list and look until its banners hold still.
 
     Args:
         task: The running task, on the Event list.
@@ -192,10 +160,10 @@ def to_top(task) -> None:
     Args:
         task: The running task, on the Event list.
     """
-    before = [folded(box.name) for box in banners(task)]
+    before = [fold(box.name) for box in banners(task)]
     for _ in range(MAX_PAGES):
         swipe_list(task, SWIPE_DOWN)
-        after = [folded(box.name) for box in banners(task)]
+        after = [fold(box.name) for box in banners(task)]
         if after == before:
             return
         before = after
@@ -223,9 +191,9 @@ def hub_chaos(task):
         The node's "Chaos" box, or None when it is not on screen.
     """
     boxes = task.all_texts or []
-    lines = [centre_of(box, task.width, task.height) for box in boxes if "weeklyprogress" in folded(box.name)]
+    lines = [centre_of(box, task.width, task.height) for box in boxes if "weeklyprogress" in fold(box.name)]
     for box in boxes:
-        if folded(box.name) != "chaos":
+        if fold(box.name) != "chaos":
             continue
         x, y = centre_of(box, task.width, task.height)
         if any(0 < below - y <= UNDER_CHAOS[0] and abs(across - x) <= UNDER_CHAOS[1] for across, below in lines):
@@ -250,11 +218,11 @@ def walk_event(task) -> None:
         if page:
             swipe_list(task, SWIPE_UP)
         # The column stays put while the right half changes, so the boxes from this one look hold their places.
-        fresh = [banner for banner in banners(task) if folded(banner.name) not in tried]
+        fresh = [banner for banner in banners(task) if fold(banner.name) not in tried]
         if page and not fresh:
             break
         for banner in fresh:
-            tried.add(folded(banner.name))
+            tried.add(fold(banner.name))
             tap_box(task, banner)
             if seek(task, event_chaos_shows, BANNER_WAIT):
                 logger.info(f"the Event Chaos is under {banner.name}")
@@ -269,7 +237,7 @@ def walk_event(task) -> None:
 
 
 def wake(task) -> bool:
-    """Tap the home screensaver awake when a textless frame stays that way, as it does when a run is started after the game sat idle.
+    """Tap the home screensaver awake when a textless frame stays that way.
 
     Args:
         task: The running Chaos task, whose `all_texts` came back empty this tick.

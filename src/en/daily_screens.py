@@ -40,6 +40,9 @@ DATE_CHANGED = "date has changed"
 REVIEW = "Achievement Reward"
 # The result an Event Chaos run ends on, which only Confirm gets past.
 WEEKLY_RESULT = "Weekly Progress"
+# A Chaos map screen's Enter button, which Chaos's own pass reads as 进入, and the corner it sits in.
+ENTER = ("Enter", "进入")
+ENTER_CORNER = (0.8, 0.8, 1.0, 1.0)
 # The line under every reward panel, and where it sits.
 TAP_TO_CLOSE = "Tap to close"
 CLOSE = (0.5, 0.935)
@@ -192,6 +195,24 @@ def tap_box(task, box) -> None:
     tap(task, centre_of(box, task.width, task.height))
 
 
+def seek(task, find, seconds: float):
+    """Keep looking until a finder answers or time runs out.
+
+    Args:
+        task: The running task.
+        find: Called with the task after each look. Returns what it found, or None.
+        seconds: How long to keep looking.
+
+    Returns:
+        What `find` answered first, None when it never found anything.
+    """
+    for _ in looks(task, seconds):
+        found = find(task)
+        if found is not None:
+            return found
+    return None
+
+
 def seek_text(task, needles: tuple[str, ...], region: tuple = EVERYWHERE, seconds: float = 10):
     """Look for one of several captions until one shows or time runs out.
 
@@ -204,12 +225,10 @@ def seek_text(task, needles: tuple[str, ...], region: tuple = EVERYWHERE, second
     Returns:
         The OCR box of the first caption found, or None when none shows in time.
     """
-    for _ in looks(task, seconds):
-        for needle in needles:
-            box = text_in_region(task, needle, region)
-            if box is not None:
-                return box
-    return None
+    def caption(task):
+        return next((box for box in (text_in_region(task, needle, region) for needle in needles) if box is not None), None)
+
+    return seek(task, caption, seconds)
 
 
 def wait_text(task, needles: tuple[str, ...], region: tuple = EVERYWHERE, seconds: float = 10):

@@ -22,11 +22,11 @@ from src.en import chaos_entry  # noqa: E402
 from src.en import daily_screens  # noqa: E402
 from src.en import end_home  # noqa: E402
 from src.en import navigation  # noqa: E402
+from src.en.daily_screens import JobFailed  # noqa: E402
 from src.en.overrides import CHAOS_MAP  # noqa: E402
 from src.en.overrides import CHAOS_MAPS  # noqa: E402
 from src.en.overrides import CHAOS_TYPE  # noqa: E402
 from src.en.overrides import EVENT_CHAOS  # noqa: E402
-from src.en.daily_screens import JobFailed  # noqa: E402
 from src.en.overrides import REGULAR_CHAOS  # noqa: E402
 from tests.fakes import FakeBox  # noqa: E402
 from tests.fakes import FakeGame  # noqa: E402
@@ -312,7 +312,7 @@ class TestEndHome(unittest.TestCase):
                 self.assertEqual(["disable"], self.stop(**case))
 
     def test_chaos_plays_out_its_result_screens_before_the_round_limit_stops_it(self):
-        """Stopped on the first result screen, a run skipped the Save Data screen where upstream deletes the saves under the threshold."""
+        """Upstream plays out the result and Save Data screens before the round limit stops Chaos."""
         stop = end_home.stopping_at_rest(utils.handle_auto_stop)
         ending = {"result": [("探险结果", 0.625, 0.122), ("下一步", 0.89, 0.92)],
                   "weekly": [("Weekly Progress +4000", 0.65, 0.35), ("确认", 0.918, 0.918)],
