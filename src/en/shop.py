@@ -272,6 +272,19 @@ def nothing_to_remove():
     return bool(cards.COPIES) and not any(name in cards.BASICS or cards.category(name) == CURSE for name in cards.COPIES)
 
 
+def curse_or_basic(card, basic):
+    """Say whether a deck card is a Curse or one labelled Basic.
+
+    Args:
+        card: A card dict from `recognize_cards_in_deck`.
+        basic: The client's word for Basic, from `_get_game_text`, as a card's type reads it.
+
+    Returns:
+        True for a Curse, by its deck feature, or a card whose type reads Basic.
+    """
+    return card.get("feature_name") in CURSE_FEATURES or basic in (card.get("type") or "")
+
+
 def basic_only(select_card, utils):
     """Wrap `select_card` so a removal the shop opened takes only a Curse or Basic card, and cancels when none is left.
 
@@ -293,7 +306,7 @@ def basic_only(select_card, utils):
         recognise = utils.recognize_cards_in_deck
 
         def removable(*args, **kwargs):
-            return [card for card in recognise(*args, **kwargs) if card.get("feature_name") in CURSE_FEATURES or basic in (card.get("type") or "")]
+            return [card for card in recognise(*args, **kwargs) if curse_or_basic(card, basic)]
 
         # Upstream takes a Basic only after scrolling to the bottom of the deck and back up. Named, one is taken on the page it is seen.
         names = sorted(name for name in cards.COPIES if cards.category(name) == CURSE) + sorted(cards.BASICS)

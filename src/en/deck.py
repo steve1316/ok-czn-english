@@ -7,11 +7,13 @@ only takes cards on the user's list, skips when none is on offer, and always cop
 """
 
 import random
+from collections import Counter
 
 from ok import Logger
 
 from src.en import cards
 from src.en.handlers import answering, loaded, register, standing_in, wrap
+from src.en.shop import BASIC, REMOVE, curse_or_basic
 
 logger = Logger.get_logger(__name__)
 
@@ -92,6 +94,40 @@ def rows_first(cards, row_y):
     return sorted(cards, key=lambda card: abs(card["y"] - row_y) > ROW_TOLERANCE)
 
 
+def kept_combatant(found, row_y, owner_of):
+    """Name the combatant the kept row belongs to, from the owners of the cards on it.
+
+    Args:
+        found: The cards the deck recognizer found on the page the removal opened on.
+        row_y: The kept row's centre height, from `row_of`.
+        owner_of: Names the combatant a card dict belongs to, or None.
+
+    Returns:
+        The most common owner on the row, or None when no card there has one.
+    """
+    owners = Counter(owner for card in found if abs(card["y"] - row_y) <= ROW_TOLERANCE and (owner := owner_of(card)))
+    return owners.most_common(1)[0][0] if owners else None
+
+
+def removable(card, mine, listed, basic):
+    """Say whether a removal may take a card, which for the kept combatant's own is only a Curse, a Basic or one the user listed.
+
+    Args:
+        card: A card dict from `recognize_cards_in_deck`.
+        mine: True when the card is the kept combatant's, by its owner or by sitting on their row.
+        listed: The non-empty names on the `移除卡牌列表` setting, stripped.
+        basic: The client's word for Basic, as a card's type reads it.
+
+    Returns:
+        True when the card is someone else's, or is one of the three kinds the kept combatant may lose.
+    """
+    if not mine or curse_or_basic(card, basic):
+        return True
+    # Upstream's own two-way containment, so a listed card stays as removable as upstream would make it.
+    name = (card.get("name") or "").strip()
+    return bool(name) and any(target in name or name in target for target in listed)
+
+
 def bottom_right_first(cards):
     """Order the deck grid's cards bottom row first, right to left along each row.
 
@@ -154,8 +190,38 @@ def preferring_target_row(select_card, utils):
                 return True
             return original_config(task_, key, default)
 
+        # Upstream's row rule removes any card on the kept row, so a removal hides the kept combatant's cards bar the three kinds they may lose.
+        if action == REMOVE:
+            basic = utils._get_game_text(task, BASIC)
+            listed = [target.strip() for target in card_names or [] if isinstance(target, str) and target.strip()]
+        owners = {}
+        unread = object()
+        kept = unread
+
+        def owner_of(card):
+            # Every frame re-reads the page, and a name the index cannot spell walks the whole roster, so each name is looked up once.
+            name = card.get("name")
+            if name not in owners:
+                owners[name] = cards.owner(cards.canonical(name)) if name else None
+            return owners[name]
+
         def ordered(*args, **kwargs):
-            return rows_first(original_recognise(*args, **kwargs), row_y)
+            nonlocal kept
+            found = rows_first(original_recognise(*args, **kwargs), row_y)
+            if action != REMOVE:
+                return found
+            first = kept is unread
+            if first:
+                # Named off the page the removal opened on, since later pages scroll the row away from `row_y`.
+                kept = kept_combatant(found, row_y, owner_of)
+                logger.info(f"a removal takes only a Curse, a Basic or a listed card from {kept or 'the kept row'}")
+            shown, set_aside = [], []
+            for card in found:
+                mine = (first and abs(card["y"] - row_y) <= ROW_TOLERANCE) or (kept is not None and owner_of(card) == kept)
+                (shown if removable(card, mine, listed, basic) else set_aside).append(card)
+            if set_aside:
+                logger.debug(f"removal sets aside {[card['name'] for card in set_aside]}")
+            return shown
 
         def remembering(feature_name=None, *args, **kwargs):
             # Answering the flag makes upstream look this same portrait up again, up to twice, and a template

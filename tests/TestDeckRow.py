@@ -152,11 +152,13 @@ class TestPreferringTargetRow(unittest.TestCase):
         """Build a stand-in carrying the two seams this patch moves.
 
         Returns:
-            A namespace with `_get_config_value` and `recognize_cards_in_deck`.
+            A namespace with `_get_config_value`, `_get_game_text` and `recognize_cards_in_deck`.
         """
         return types.SimpleNamespace(
             _get_config_value=lambda task_, key, default: default,
-            recognize_cards_in_deck=lambda task_, **kwargs: [card("top", 0.20), card("low", 0.80)],
+            _get_game_text=lambda task_, key: key,
+            # Basic, since a removal hides the kept row's other cards.
+            recognize_cards_in_deck=lambda task_, **kwargs: [dict(card(name, y), type="基础") for name, y in (("top", 0.20), ("low", 0.80))],
         )
 
     def run_action(self, action, portrait_y=0.80):
