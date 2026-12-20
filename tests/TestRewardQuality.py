@@ -169,7 +169,7 @@ class TestRewardQuality(unittest.TestCase):
         offer = ["Evil Spirit Dullahan", "Gale Strike"]
         for takes, expected in ((True, ["Gale Strike", "Evil Spirit Dullahan"]), (False, ["Gale Strike"])):
             with self.subTest(takes=takes):
-                reader = rewards.filling_in(lambda task, key, default: {TAKE_MONSTER_REWARDS: takes}.get(key, default), "utils", free=True)
+                reader = rewards.filling_in(lambda task, key, default: {TAKE_MONSTER_REWARDS: takes}.get(key, default), "utils", free=True, monster_choice=True)
                 self.assertEqual(expected, reader(FakeTask(offer, set()), rewards.CARD_KEY, []))
 
     def test_a_card_the_deck_holds_ranks_after_one_it_lacks(self):

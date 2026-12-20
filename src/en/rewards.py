@@ -19,7 +19,7 @@ from src.en.navigation import team_pending
 from src.en.game_quality import MONSTER_CARDS
 from src.en.overrides import FARMED_COMBATANT
 from src.en.shop import TAKE_MONSTER_REWARDS
-from src.en.screen import combatant_names, same_line
+from src.en.screen import combatant_names, same_line, text_in_region
 
 logger = Logger.get_logger(__name__)
 
@@ -29,11 +29,15 @@ SORTIE_CARD_KEY = "获得卡牌优先级"
 # The three equipment slots, in the order the handlers number them.
 EQUIPMENT_KEYS = {"装备1号位优先级": 0, "装备2号位优先级": 1, "装备3号位优先级": 2}
 
+# The screen a battle's card lands on after Card Reward, where it is taken or skipped. It confirms shop purchases too, which its title tells apart.
+ASSIGN = "handle_card_assign"
+PURCHASE_TITLE = "购买卡牌"
+PURCHASE_TITLE_REGION = (0.326, 0.057, 0.671, 0.210)
 # The handlers in `utils` that judge something against a priority list, and so need one filled in when the
 # user left it empty. `handle_card_assign` belongs here because it is the screen that confirms a purchase the
 # shop's own handler already decided on: without the same list, the shop buys and the purchase screen
 # cancels, forever.
-FILLED_IN = ("handle_shop", "handle_card_reward", "handle_card_assign")
+FILLED_IN = ("handle_shop", "handle_card_reward", ASSIGN)
 # The reward screens, Chaos's and Sortie's, where a card costs nothing. The shop shares Chaos's list, so the
 # handler reading it is what tells them apart.
 FREE = ("handle_card_reward", "handle_get_card")
@@ -242,13 +246,14 @@ def generated_list(task, key, farmed="", free=False, monsters=True):
             if quality.slot_of(name) == slot]
 
 
-def filling_in(original, task_module, free=False):
+def filling_in(original, task_module, free=False, monster_choice=False):
     """Wrap a config reader so an empty priority list is filled in from what is on screen.
 
     Args:
         original: The module's own `_get_config_value`.
         task_module: The module whose copy of it is being replaced, named for the log.
         free: True when the handler reading it is a reward screen, from `FREE`.
+        monster_choice: True when the screen takes a battle's card, so `TAKE_MONSTER_REWARDS` decides on Monster Cards.
 
     Returns:
         The replacement reader.
@@ -259,7 +264,7 @@ def filling_in(original, task_module, free=False):
             return configured
         # Through `original` rather than the module attribute, which is this function for the length of the
         # call - asking through that would come straight back here.
-        monsters = not free or original(task, TAKE_MONSTER_REWARDS, True)
+        monsters = not monster_choice or original(task, TAKE_MONSTER_REWARDS, True)
         generated = generated_list(task, key, original(task, FARMED_COMBATANT, ""), free, monsters)
         if not generated:
             return configured
@@ -396,12 +401,14 @@ def with_generated_lists(handler, modules):
         The wrapped handler.
     """
     free = handler.__name__ in FREE
+    assign = handler.__name__ == ASSIGN
 
     def wrapped(task):
+        monster_choice = free or (assign and text_in_region(task, PURCHASE_TITLE, PURCHASE_TITLE_REGION) is None)
         with ExitStack() as stack:
             for module in modules:
                 # Read before the stand-ins go up, so each wraps the module's own reader rather than itself.
-                stand_ins = {"_get_config_value": filling_in(module._get_config_value, module.__name__, free)}
+                stand_ins = {"_get_config_value": filling_in(module._get_config_value, module.__name__, free, monster_choice)}
                 if "recognize_cards" in vars(module):
                     stand_ins["recognize_cards"] = spelled_out(module.recognize_cards)
                 stack.enter_context(standing_in(module, **stand_ins))
