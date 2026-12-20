@@ -305,13 +305,13 @@ def basic_only(select_card, utils):
         basic = utils._get_game_text(task, BASIC)
         recognise = utils.recognize_cards_in_deck
 
-        def removable(*args, **kwargs):
+        def curses_and_basics(*args, **kwargs):
             return [card for card in recognise(*args, **kwargs) if curse_or_basic(card, basic)]
 
         # Upstream takes a Basic only after scrolling to the bottom of the deck and back up. Named, one is taken on the page it is seen.
         names = sorted(name for name in cards.COPIES if cards.category(name) == CURSE) + sorted(cards.BASICS)
         say_once(task, GEAR, "the shop's removal takes only a Curse or Basic card, and cancels when none is left")
-        with standing_in(utils, recognize_cards_in_deck=removable), answering(utils, PREFER_BASIC, lambda _task, _value: True):
+        with standing_in(utils, recognize_cards_in_deck=curses_and_basics), answering(utils, PREFER_BASIC, lambda _task, _value: True):
             done = select_card(task, names, count=count, action=action)
         # Kept on a False, which leaves the prompt up for the next frame to try again under the same rule.
         if done:

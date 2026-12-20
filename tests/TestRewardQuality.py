@@ -172,6 +172,20 @@ class TestRewardQuality(unittest.TestCase):
                 reader = rewards.filling_in(lambda task, key, default: {TAKE_MONSTER_REWARDS: takes}.get(key, default), "utils", free=True, monster_choice=True)
                 self.assertEqual(expected, reader(FakeTask(offer, set()), rewards.CARD_KEY, []))
 
+    def test_a_monster_card_is_left_on_the_assign_screen_unless_it_was_bought(self):
+        """A battle's card lands on the assign screen too, where a switched-off Monster Card was taken. A shop purchase must still go through."""
+        module = types.ModuleType("utils")
+        module._get_config_value = lambda task, key, default: {TAKE_MONSTER_REWARDS: False}.get(key, default)
+
+        def handle_card_assign(task):
+            return module._get_config_value(task, rewards.CARD_KEY, [])
+
+        for title, expected in (((), ["Gale Strike"]), ((FakeBox(rewards.PURCHASE_TITLE, 0.5, 0.13),), ["Gale Strike", "Evil Spirit Dullahan"])):
+            with self.subTest(bought=bool(title)):
+                task = FakeTask(["Evil Spirit Dullahan", "Gale Strike", *title], set())
+                task.width, task.height = WIDTH, HEIGHT
+                self.assertEqual(expected, rewards.with_generated_lists(handle_card_assign, [module])(task))
+
     def test_a_card_the_deck_holds_ranks_after_one_it_lacks(self):
         # Live, a second Gale Strike was taken over Unknown: Mutant Sample because its rarity ranked it first.
         offer = ["Unknown: Mutant Sample", "Gale Strike", "Distortion: Hand-to-Hand Combat"]

@@ -194,6 +194,21 @@ class TestPreferringTargetRow(unittest.TestCase):
             with self.subTest(description):
                 self.assertEqual(expected, self.run_action(action))
 
+    def test_a_removal_takes_only_a_curse_a_basic_or_a_listed_card_from_the_kept_row(self):
+        """Upstream's row rule would take any card on the kept row, losing a card the run is keeping the save for."""
+        page = [dict(card("skill", 0.80), type=""), dict(card("basic", 0.80), type="基础"), dict(card("listed", 0.80), type=""),
+                dict(card("curse", 0.80), type="", feature_name="hex_in_deck"), dict(card("other", 0.20), type="")]
+        utils = types.SimpleNamespace(_get_config_value=lambda task_, key, default: default, _get_game_text=lambda task_, key: key,
+                                      recognize_cards_in_deck=lambda task_, **kwargs: [dict(c) for c in page])
+        seen = []
+
+        def select_card(task, card_names, count=1, action=""):
+            seen.extend(c["name"] for c in utils.recognize_cards_in_deck(task))
+            return True
+
+        preferring_target_row(select_card, utils)(FakeTask(portrait_y=0.80), ["listed"], action="移除")
+        self.assertEqual(["basic", "listed", "curse", "other"], seen)
+
     def test_does_not_look_for_the_portrait_on_other_operations(self):
         task = FakeTask(portrait_y=0.8)
         preferring_target_row(lambda *a, **k: True, self.utils_stub())(task, [], action="复制")

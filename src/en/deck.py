@@ -94,18 +94,30 @@ def rows_first(cards, row_y):
     return sorted(cards, key=lambda card: abs(card["y"] - row_y) > ROW_TOLERANCE)
 
 
-def kept_combatant(found, row_y, owner_of):
+def card_owner(card) -> str | None:
+    """Name the combatant a deck card belongs to.
+
+    Args:
+        card: A card dict from `recognize_cards_in_deck`.
+
+    Returns:
+        The combatant, or None for a card with no name or no owner.
+    """
+    name = card.get("name")
+    return cards.owner(cards.canonical(name)) if name else None
+
+
+def kept_combatant(found, row_y):
     """Name the combatant the kept row belongs to, from the owners of the cards on it.
 
     Args:
         found: The cards the deck recognizer found on the page the removal opened on.
         row_y: The kept row's centre height, from `row_of`.
-        owner_of: Names the combatant a card dict belongs to, or None.
 
     Returns:
         The most common owner on the row, or None when no card there has one.
     """
-    owners = Counter(owner for card in found if abs(card["y"] - row_y) <= ROW_TOLERANCE and (owner := owner_of(card)))
+    owners = Counter(owner for card in found if abs(card["y"] - row_y) <= ROW_TOLERANCE and (owner := card_owner(card)))
     return owners.most_common(1)[0][0] if owners else None
 
 
@@ -194,30 +206,22 @@ def preferring_target_row(select_card, utils):
         if action == REMOVE:
             basic = utils._get_game_text(task, BASIC)
             listed = [target.strip() for target in card_names or [] if isinstance(target, str) and target.strip()]
-        owners = {}
-        unread = object()
-        kept = unread
-
-        def owner_of(card):
-            # Every frame re-reads the page, and a name the index cannot spell walks the whole roster, so each name is looked up once.
-            name = card.get("name")
-            if name not in owners:
-                owners[name] = cards.owner(cards.canonical(name)) if name else None
-            return owners[name]
+        kept, named = None, False
 
         def ordered(*args, **kwargs):
-            nonlocal kept
+            nonlocal kept, named
             found = rows_first(original_recognise(*args, **kwargs), row_y)
             if action != REMOVE:
                 return found
-            first = kept is unread
+            first = not named
             if first:
+                named = True
                 # Named off the page the removal opened on, since later pages scroll the row away from `row_y`.
-                kept = kept_combatant(found, row_y, owner_of)
+                kept = kept_combatant(found, row_y)
                 logger.info(f"a removal takes only a Curse, a Basic or a listed card from {kept or 'the kept row'}")
             shown, set_aside = [], []
             for card in found:
-                mine = (first and abs(card["y"] - row_y) <= ROW_TOLERANCE) or (kept is not None and owner_of(card) == kept)
+                mine = (first and abs(card["y"] - row_y) <= ROW_TOLERANCE) or (kept is not None and card_owner(card) == kept)
                 (shown if removable(card, mine, listed, basic) else set_aside).append(card)
             if set_aside:
                 logger.debug(f"removal sets aside {[card['name'] for card in set_aside]}")
