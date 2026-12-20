@@ -6,6 +6,7 @@ a replacement that drops one of its interpolations, and a rebase that reworded a
 """
 
 import ast
+import logging
 import re
 import sys
 import types
@@ -205,6 +206,33 @@ class TestSayOnce(unittest.TestCase):
         self.task.info.clear()
         state.say_once(self.task, state.GEAR, "slot 1 is bare and there are 300 credits")
         self.assertEqual(2, len(self.said))
+
+
+class TestQuiet(unittest.TestCase):
+    """Framework lines filtered before any handler writes them."""
+
+    @staticmethod
+    def kept(message):
+        """Say whether `quiet` lets one framework line through.
+
+        Args:
+            message: The line as ok-script's logger renders it, its module name first.
+
+        Returns:
+            True when the line would be written.
+        """
+        return log_text.quiet(logging.LogRecord("ok", logging.WARNING, __file__, 0, message, None, None))
+
+    def setUp(self):
+        self.addCleanup(log_text._seen.clear)
+
+    def test_each_skipped_window_is_written_once(self):
+        # ok-script repeats this every 0.2 s per emulator window, which buried a whole day's log.
+        windows = [f"capture:player id check failed,cmdline ['MuMuNxDevice.exe', '--vm', 'MuMuPlayerGlobal-12.0-{n}'] {n} != 2" for n in (0, 1)]
+        self.assertEqual([True, True, False, False], [self.kept(line) for line in windows * 2])
+
+    def test_busy_lines_are_dropped_and_others_kept(self):
+        self.assertEqual([False, True], [self.kept("handler:removing duplicate task save"), self.kept("capture:found window")])
 
 
 class TestReadingOrder(unittest.TestCase):
