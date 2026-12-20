@@ -58,12 +58,13 @@ def job(key, outcome, ran):
 
 class TestDailyMode(unittest.TestCase):
 
-    def run_day(self, *outcomes, switched_off=()):
+    def run_day(self, *outcomes, switched_off=(), home=None):
         """Run a day of stand-in jobs named "job 0", "job 1" and so on.
 
         Args:
             outcomes: What each job returns or raises, in order.
             switched_off: The keys of the jobs whose switch is off.
+            home: What the trip home at the end raises, or None when it gets there. It adds "home" to the jobs that ran either way.
 
         Returns:
             A `(task, ran)` pair: the mode after its run, and the keys of the jobs that ran.
@@ -73,8 +74,15 @@ class TestDailyMode(unittest.TestCase):
         task = daily.DailyMode(SimpleNamespace(scene=None), None)
         task.config = {entry.key: entry.key not in switched_off for entry in jobs}
         self.task, self.ran = task, ran
+
+        def go_home(_):
+            ran.append("home")
+            if home is not None:
+                raise home
+
         with (mock.patch.object(daily, "JOBS", jobs), mock.patch.object(task, "disable") as self.disable,
-              mock.patch.object(task, "log_error"), mock.patch.object(daily, "give_up") as self.give_up):
+              mock.patch.object(task, "log_error"), mock.patch.object(daily, "give_up") as self.give_up,
+              mock.patch.object(daily, "go_home", go_home)):
             task.run()
         return task, ran
 
@@ -82,10 +90,18 @@ class TestDailyMode(unittest.TestCase):
         for error in (JobFailed("x"), ValueError("x")):
             with self.subTest(error=type(error).__name__):
                 task, ran = self.run_day(error, "ok")
-                self.assertEqual(["job 0", "job 1"], ran)
+                self.assertEqual(["job 0", "job 1", "home"], ran)
                 self.assertEqual(("Failed: x", "ok"), (task.info["job 0"], task.info["job 1"]))
                 self.disable.assert_called_once_with()
                 self.give_up.assert_not_called()
+
+    def test_the_day_ends_back_on_the_home_screen(self):
+        # A job can stop deep in a menu, such as Excursions on its last portrait. Failing to get home still ends the day as done.
+        for home in (None, JobFailed("x")):
+            with self.subTest(home=home):
+                _, ran = self.run_day("ok", "ok", home=home)
+                self.assertEqual(["job 0", "job 1", "home"], ran)
+                self.disable.assert_called_once_with()
 
     def test_stop_ends_the_day(self):
         with self.assertRaises(TaskDisabledException):
@@ -94,7 +110,7 @@ class TestDailyMode(unittest.TestCase):
 
     def test_a_job_switched_off_is_not_run(self):
         _, ran = self.run_day("ok", "ok", switched_off=("job 0",))
-        self.assertEqual(["job 1"], ran)
+        self.assertEqual(["job 1", "home"], ran)
 
     def test_a_day_where_nothing_worked_ends_as_failed(self):
         # Done would tell the user their claims are in. Both ways of doing nothing have to say so.

@@ -16,6 +16,7 @@ from src.en import cafe
 from src.en import excursions
 from src.en import policy
 from src.en import training
+from src.en.daily_screens import go_home
 from src.en.daily_screens import JobFailed
 from src.en.dashboard import give_up
 from src.en.objectives import REWARDS
@@ -81,7 +82,7 @@ class DailyMode(TriggerTask):
         self.config_type[REFILLS] = {"min": 0, "max": len(PRICES)}
 
     def run(self) -> None:
-        """Run each job that is switched on, then end the run. It fails only when no job could finish."""
+        """Run each job that is switched on, go back home, then end the run. It fails only when no job could finish."""
         chosen = [job for job in JOBS if self.config.get(job.key)]
         failures = []
         for job in chosen:
@@ -97,6 +98,12 @@ class DailyMode(TriggerTask):
                 failures.append(f"{job.key}: {error}")
                 summary = f"Failed: {error}"
             self.info_set(job.key, summary)
+        if chosen:
+            # A job can end deep in a menu, such as Excursions on its last portrait. Not getting home does not undo the jobs that finished.
+            try:
+                go_home(self)
+            except JobFailed as reason:
+                self.log_info(f"Daily ended away from home: {reason}")
         if not chosen:
             give_up(self, "No Daily job is switched on.")
         elif len(failures) == len(chosen):
