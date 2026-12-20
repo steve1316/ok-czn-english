@@ -55,6 +55,12 @@ NO_COMBATANT = "(none)"
 # Season 4's Desire faction, added the same way and for the same reason: it postdates the settings upstream
 # ships. Desire cards only exist in Chaos, so it is anchored on `FARMED_COMBATANT` rather than a list Sortie shares.
 DESIRE_FACTION = "Desire Faction"
+# Where a Chaos run started on the home screen goes, and the Regular Chaos map it enters, by its name in the game's list from left to right.
+# Read by `src/en/chaos_entry.py`, which imports this module.
+CHAOS_TYPE = "Chaos Type"
+REGULAR_CHAOS, EVENT_CHAOS = "Regular", "Event"
+CHAOS_MAP = "Regular Chaos Map"
+CHAOS_MAPS = ("The Blue Pot", "Twin Star's Shadow", "City of Mist", "Swamp of Judgment", "The Foretold Ruin")
 # Extract every non-Mythic piece for Credits instead of equipping it. Here rather than in `src/en/equipment.py`, which imports this module.
 EXTRACT_SPARE = "Extract Spare Equipment"
 # The Lv.80 Risk Modifiers to turn on before each Sortie run. Here rather than in `src/en/sortie_loop.py`, which imports this module.
@@ -77,6 +83,13 @@ POLICY_OFFICE = "Policy Office"
 OBJECTIVE_REWARDS = "Objective Reward Priority"
 EXCURSIONS = "Excursions"
 FOR_HERE, TO_GO = "For Here", "To Go"
+# Daily's Combat Training settings: up to three stages, each with its run count, the difficulty to fight at, and the Crystal refills to
+# buy. A slot at `OFF` is skipped. `HIGHEST` is the top difficulty the account has unlocked.
+TRAINING = "Combat Training"
+SLOTS = (("Stage 1", "Stage 1 Runs"), ("Stage 2", "Stage 2 Runs"), ("Stage 3", "Stage 3 Runs"))
+DIFFICULTY = "Training Difficulty"
+REFILLS = "Aether Refills"
+OFF, HIGHEST = "Off", "Highest"
 # Fork settings added right under the upstream row they belong with, as `(key, default, anchor)`. Both modes declare the first two anchors.
 # Only Sortie declares Blocked Combatants and Combatant Priority, which keeps the rest off Chaos.
 ADDED_UNDER = ((TAKE_MONSTER_REWARDS, True, "卡牌奖励优先级"), (EXTRACT_SPARE, False, "装备3号位优先级"), (SORTIE_LEVEL, KEEP_LEVEL, "拉黑主战员"), (HARDCORE, False, SORTIE_LEVEL),
@@ -133,6 +146,8 @@ DESCRIPTIONS = {
     "获得卡牌优先级": "Preferred cards when the run offers a card to obtain.",
     PLAYS_ITS_OWN_CARDS: "Order to play cards in battle. Needs shortcut key display turned on in the game's"
                          " settings.",
+    CHAOS_TYPE: "Where a run started on the home screen goes. A run started on a map screen plays that map.",
+    CHAOS_MAP: "The map Regular Chaos enters.",
     DESIRE_FACTION: "Which Desire faction to build towards. Every Desire card and event option pushes this one higher.",
     SMART_CARD_PLAY: "Choose battle cards by cost, type and effect text instead of pressing every hotkey in turn.",
     "装备1号位优先级": "Preferred equipment for the first slot, best first.",
@@ -180,6 +195,11 @@ DESCRIPTIONS = {
     POLICY_OFFICE: "Approve every policy waiting at Ark City's Policy Office, picking the better of the two each time.",
     OBJECTIVE_REWARDS: "The reward to go for when a new Policy Office operation asks for its objective, best first.",
     EXCURSIONS: "Spend the day's Communication Passes with people around Ark City.",
+    TRAINING: "Spend Aether in Simulation's Combat Training on the stages below, in order.",
+    **{stage: "A Combat Training stage to farm, or Off." for stage, _ in SLOTS},
+    **{runs: "How many runs of the stage above. 0 runs it until the Aether is gone." for _, runs in SLOTS},
+    DIFFICULTY: "The difficulty to fight Combat Training at.",
+    REFILLS: "Buy this many Aether refills with Crystals each day once the Aether runs out.",
 }
 # The rest of a description trimmed to two lines, shown when the row is hovered.
 TOOLTIPS = {
@@ -213,6 +233,10 @@ TOOLTIPS = {
     OBJECTIVE_REWARDS: "Each operation offers three objectives, and pays when its review comes up. Rewards left off the list come after the ones on it.",
     EXCURSIONS: "Visits people under Affinity 20 first. 20 and up only get passes once nobody under 20 is left. Affinity level rewards are"
                 " claimed on each visit. It never pays Crystals for more passes.",
+    TRAINING: "One run is 20 Aether, or 60 for Memory Fragments. Your saved team fights, with Auto and Fast-Forward on.",
+    DIFFICULTY: "Highest picks the top difficulty you have unlocked.",
+    REFILLS: "Each refill restores 60 Aether, and the price rises through the day: 50, 50, 70, 70, 100, 100, 150 and 150 Crystals."
+             " Refills you bought yourself today count toward this number.",
 }
 # Setup a mode needs before its first run, shown behind its Instructions button. A mode with nothing to set up gets no button.
 INSTRUCTIONS = {"ChaosMode": "Turn on the event/dialogue Fast Forward in-game before starting a run."}
@@ -304,6 +328,12 @@ def reshape(task):
         task.config_type[DRAFTED_COMBATANT] = {"type": "drop_down", "options": [AUTO_DRAFT, *COMBATANTS]}
 
     if FARMED_COMBATANT in task.default_config:
+        task.default_config[CHAOS_TYPE] = REGULAR_CHAOS
+        task.config_type[CHAOS_TYPE] = {"type": "drop_down", "options": [REGULAR_CHAOS, EVENT_CHAOS]}
+        task.default_config[CHAOS_MAP] = CHAOS_MAPS[0]
+        task.config_type[CHAOS_MAP] = {"type": "drop_down", "options": list(CHAOS_MAPS)}
+        place_under(task.default_config, CHAOS_TYPE, MODE_KEY)
+        place_under(task.default_config, CHAOS_MAP, CHAOS_TYPE)
         task.default_config[DESIRE_FACTION] = DEFAULT_FACTION
         task.config_type[DESIRE_FACTION] = {"type": "drop_down", "options": list(FACTIONS)}
         # Season 5's settings, added for the same reason and anchored the same way.

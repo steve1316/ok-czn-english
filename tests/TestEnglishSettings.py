@@ -253,6 +253,32 @@ class TestDesireFaction(unittest.TestCase):
                 self.assertIn(label, msgids)
 
 
+class TestChaosEntry(unittest.TestCase):
+    """Where a Chaos run started on the home screen goes, added fork-side under the game language row."""
+
+    def test_chaos_picks_where_to_play(self):
+        chaos = reshaped({"游戏语言": "简体中文", overrides.FARMED_COMBATANT: ""})
+        keys = list(chaos.default_config)
+        language = keys.index("游戏语言")
+        self.assertEqual([overrides.CHAOS_TYPE, overrides.CHAOS_MAP], keys[language + 1:language + 3])
+        self.assertEqual(overrides.REGULAR_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
+        self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS], chaos.config_type[overrides.CHAOS_TYPE]["options"])
+        self.assertEqual(overrides.CHAOS_MAPS[0], chaos.default_config[overrides.CHAOS_MAP])
+        self.assertEqual(list(overrides.CHAOS_MAPS), chaos.config_type[overrides.CHAOS_MAP]["options"])
+        sortie = reshaped({"卡牌奖励优先级": [], "游戏语言": "简体中文"}).default_config
+        for key in (overrides.CHAOS_TYPE, overrides.CHAOS_MAP):
+            with self.subTest(key=key):
+                self.assertIn(key, chaos.config_description)
+                self.assertNotIn(key, sortie)
+
+    def test_the_labels_and_options_reach_the_ui_through_the_catalog(self):
+        catalog = polib.pofile(str(REPO_ROOT / "i18n" / "zh_CN" / "LC_MESSAGES" / "ok.po"))
+        msgids = {entry.msgid for entry in catalog}
+        for label in (overrides.CHAOS_TYPE, overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS, overrides.CHAOS_MAP, *overrides.CHAOS_MAPS):
+            with self.subTest(label=label):
+                self.assertIn(label, msgids)
+
+
 class TestBuyCards(unittest.TestCase):
     """The shop's card switch, added fork-side under the shop switch that Chaos and Sortie both declare."""
 
@@ -361,7 +387,7 @@ class TestSeasonSections(unittest.TestCase):
         cls.qt_app = QApplication.instance() or QApplication([])
         og.app = EchoApp()
         sections.apply()
-        config_form = import_ui("tasks.config_form", "ConfigForm")
+        config_form = cls.config_form = import_ui("tasks.config_form", "ConfigForm")
         assert config_form is not None, "ok-script no longer provides ConfigForm"
         default = {"进入商店": False, shop.BUY_CARDS: True, "指定面具卡牌": "", "面具卡牌刻印": "", "几轮后停止(0为不停止)": 0,
                    zero_system.CODEX: zero_system.ANY, zero_system.CODEX_SEASON: zero_system.ANY}
@@ -457,6 +483,23 @@ class TestSeasonSections(unittest.TestCase):
         finally:
             codex_row.update_config(zero_system.ANY)
         self.assertEqual(zero_system.SEASON_OPTIONS, season_row.options)
+
+    def test_the_refills_row_warns_what_it_costs_in_crystals(self):
+        # Refills spend premium currency, so a count above zero has to say what it costs right under the row.
+        from ok.util.config import Config
+
+        default = {overrides.REFILLS: 0, overrides.DIFFICULTY: overrides.HIGHEST}
+        config_type = {overrides.REFILLS: {"min": 0, "max": 8}, overrides.DIFFICULTY: {"type": "drop_down", "options": [overrides.HIGHEST, "1"]}}
+        card = self.config_form(None, Config("Warned", default, folder=self.folder.name), default, {}, config_type)
+        refills_row = card.config_widget_by_key[overrides.REFILLS]
+        warning = getattr(refills_row, row_hints.WARNING_ATTR)
+        self.assertTrue(warning.isHidden())
+        refills_row.update_config(4)
+        self.assertFalse(warning.isHidden())
+        self.assertEqual("4 refills cost 240 Crystals a day.", warning.text())
+        refills_row.update_config(0)
+        self.assertTrue(warning.isHidden())
+        self.assertIsNone(getattr(card.config_widget_by_key[overrides.DIFFICULTY], row_hints.WARNING_ATTR, None))
 
 
 class TestSettingsForm(unittest.TestCase):

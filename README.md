@@ -41,7 +41,7 @@
    - For Chaos Manifestation, turn on the game's automatic combat and story playback.
 4. **Pick the PC game or your emulator** in the app.
 5. **Pick a mode** on the **Tasks** page and press **Run task**.
-   - For Chaos, open the one you want to farm first, Event Chaos included. Started from the home screen, the mode stops itself.
+   - For Chaos, open the one you want to farm first, or start on the home screen and set **Chaos Type** to Regular or Event.
 
 ## The Tasks page
 
@@ -54,12 +54,14 @@ time elapsed, the last thing the bot did, floor, credits, runs finished, the tea
 
 ### Chaos Manifestation
 - Plays whole runs: routes, events, card rewards, shops and rest stops. The game's own auto-battle fights.
+- Starts from the home screen too: goes to Regular Chaos on the map you pick, or finds this week's Event Chaos.
 - Farms save data for one combatant, keeping only saves above the size you set.
 - Re-observes a Chaos map whose modifiers you have blacklisted.
 - Uses your free Command Delegations first, and never spends paid ones.
 - Handles season-specific mechanics such as Season 3 Persona cards, the Season 4 **Desire Faction** you pick, and Season 5
   Memory cards.
-- Stops after a set number of runs, or pauses before a chosen boss so you can take over.
+- Stops after a set number of runs, once the last one has played out, or pauses before a chosen boss so you can take over.
+- Goes back to the home screen when it stops itself. Sortie does too.
 
 ### Sortie
 - Fights every battle itself. **Smart Card Play** works out the best play from each card's cost, kind and effect text.
@@ -70,11 +72,12 @@ time elapsed, the last thing the bot did, floor, credits, runs finished, the tea
 - Skips through the story while playing out story battles as well.
 
 ### Daily
-- Does the day's chores in Ark City, starting from the home screen. Each one has its own switch.
+- Does the day's chores in Ark City and Simulation, starting from the home screen. Each one has its own switch.
 - Orders the free drink at the Garden Cafe, as Aether right away or as a bottle to keep.
 - Approves the waiting policies at the Policy Office, picking the document of each pair that helps the operation's targets most. A new operation's objective is picked by your list of rewards.
 - Uses up your Communication Passes on excursions. Combatants under Affinity 20 go first, and their Affinity level rewards are claimed.
-- Never spends Crystals.
+- Spends your Aether in Combat Training on up to three stages you pick, each for a set number of runs or until the Aether runs out. Your saved team fights with Auto and Fast-Forward on, at the highest difficulty you have unlocked or one you choose.
+- Spends Crystals only on Aether Refills, which are off by default. The setting warns what the daily number costs, and refills you bought yourself count toward it.
 
 ## Cards and equipment
 
