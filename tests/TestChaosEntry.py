@@ -45,12 +45,17 @@ SCREENS = {
     "The Blue Pot": MAP_SCREEN,
     "The Foretold Ruin": MAP_SCREEN,
     "battle": ([("End Turn", 0.9, 0.85), ("Deck", 0.1, 0.9)], []),
+    # An equipment pick whose names carry "Command", and the home screen with a notice covering all but its caption.
+    "equipment": ([("The Final Command", 0.85, 0.5), ("Tactical Command", 0.85, 0.27), ("Select", 0.9, 0.9)], []),
+    "covered home": ([("Operational Command", 0.834, 0.268), ("Notice", 0.5, 0.2), ("Close", 0.5, 0.8)], []),
 }
 
 
 STAR = (0.777, 0.05)
 MOVE_TO = (0.863, 0.892)
 HUB_CHAOS = (0.203, 0.527)
+# A second "Chaos" on the hub with no Weekly Progress under it, read ahead of the real one.
+HUB_DECOY = (0.6, 0.2)
 STORY = (0.447, 0.369)
 # The Event list's banners down the left column, and where the column ends after a swipe up.
 BANNERS = [("Nightmare Dream Park", 0.11, 0.27), ("A Promise Upon the", 0.098, 0.394), ("Core Break", 0.074, 0.519),
@@ -77,9 +82,9 @@ def event_screens(holder):
     lower = [("Event", 0.109, 0.047), ("Regular Events", 0.07, 0.15), *LOWER_BANNERS]
     screens["event lower"] = (lower + OTHER_SIDE, [((x, y), "event lower") for _, x, y in LOWER_BANNERS])
     screens["home"] = (SCREENS["home"][0], [(STAR, "event 0")])
-    screens["hub"] = ([("Galactic Disaster", 0.159, 0.045), ("Story", *STORY), ("Chaos", *HUB_CHAOS), ("Weekly Progress", 0.182, 0.567),
+    screens["hub"] = ([("Galactic Disaster", 0.159, 0.045), ("Chaos", *HUB_DECOY), ("Story", *STORY), ("Chaos", *HUB_CHAOS), ("Weekly Progress", 0.182, 0.567),
                        ("8000/8000", 0.189, 0.601), ("Supply Store", 0.126, 0.729), ("Nebula", 0.364, 0.793)],
-                      [(HUB_CHAOS, "event map"), (STORY, "story")])
+                      [(HUB_CHAOS, "event map"), (STORY, "story"), (HUB_DECOY, "story")])
     screens["event map"] = ([("Chaos", 0.117, 0.046), ("Season Info", 0.3, 0.046), ("Re-observe", 0.773, 0.794), ("Enter", 0.937, 0.899),
                              ("Weekly Progress", 0.5, 0.886)], [])
     screens["story"] = ([("Story", 0.1, 0.05)], [])
@@ -132,13 +137,15 @@ class TestRegularChaos(unittest.TestCase):
                 self.assertAlmostEqual(y, place[1], delta=0.01)
 
     def test_a_run_started_away_from_home_is_left_alone(self):
-        for screen in ("The Foretold Ruin", "battle"):
+        for screen in ("The Foretold Ruin", "battle", "equipment", "covered home"):
             with self.subTest(screen=screen):
                 game = game_on(screen)
+                chaos_read = list(game.all_texts)
                 handled, _ = run_handler(game)
                 self.assertFalse(handled)
                 self.assertEqual(game.taps, [])
                 self.assertEqual(game.drags, [])
+                self.assertEqual(game.all_texts, chaos_read)
 
     def test_a_map_never_found_stops_the_mode(self):
         screens = {**SCREENS, "maps": (FIRST_VIEW, [])}

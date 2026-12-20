@@ -31,8 +31,9 @@ from src.en.story import tap
 logger = Logger.get_logger(__name__)
 
 # What marks the home screen in Chaos's own pass, so spotting it costs no extra read. 故事 is the Story button upstream stops a mode on,
-# and OCR reads the other caption as "perational Command" on some frames while the menu animates in.
-HOME_MARKS = ("Command", "故事")
+# and OCR reads the other caption as "perational Command" on some frames while the menu animates in. Plain "Command" would also take the
+# equipment "The Final Command" and the card "Tactical Command".
+HOME_MARKS = ("rational Command", "故事")
 # Seconds of raw looks for the home screen to read whole.
 HOME_WAIT = 3
 MANIFESTATION = "Chaos Manifestation"
@@ -237,7 +238,10 @@ def handle_chaos_entry(task) -> bool:
     """
     if not any(text_in_region(task, mark, HOME_MENU) for mark in HOME_MARKS):
         return False
+    chaos_read = task.all_texts
     if not seek(task, lambda task: at_home(task) or None, HOME_WAIT):
+        # The looks left the raw English read in place, which the handlers below would compare their Chinese against.
+        task.all_texts = chaos_read
         return False
     kind = task.config.get(CHAOS_TYPE, REGULAR_CHAOS)
     try:
