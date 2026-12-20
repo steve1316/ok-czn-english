@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "ok_tasks"))
 
+import utils  # noqa: E402
 import utils_chaos  # noqa: E402
 import utils_sortie  # noqa: E402
 
@@ -309,6 +310,22 @@ class TestEndHome(unittest.TestCase):
         for case in ({"name": "StoryMode"}, {"own_thread": False}, {"current": False}):
             with self.subTest(**case):
                 self.assertEqual(["disable"], self.stop(**case))
+
+    def test_chaos_plays_out_its_result_screens_before_the_round_limit_stops_it(self):
+        """Stopped on the first result screen, a run skipped the Save Data screen where upstream deletes the saves under the threshold."""
+        stop = end_home.stopping_at_rest(utils.handle_auto_stop)
+        ending = {"result": [("探险结果", 0.625, 0.122), ("下一步", 0.89, 0.92)],
+                  "weekly": [("Weekly Progress +4000", 0.65, 0.35), ("确认", 0.918, 0.918)],
+                  "save data": [("存储数据收集完成", 0.505, 0.111), ("下一步", 0.89, 0.92)], "map": MAP_SCREEN[0]}
+        # Sortie has no map to come back to, so its stop is left where upstream makes it.
+        for mode, screen, stops in (("ChaosMode", "result", False), ("ChaosMode", "weekly", False), ("ChaosMode", "save data", False),
+                                    ("ChaosMode", "map", True), ("SortieMode", "result", True)):
+            with self.subTest(mode=mode, screen=screen):
+                game = type(mode, (FakeGame,), {})({screen: (ending[screen], [])}, screen, {"几轮后停止(0为不停止)": 1})
+                game.node_status, game.disable = {"total_rounds": 1}, mock.Mock()
+                game.all_texts = [FakeBox(text, x, y) for text, x, y in ending[screen]]
+                self.assertEqual(stops, stop(game))
+                self.assertEqual(stops, game.disable.called)
 
 
 if __name__ == "__main__":
