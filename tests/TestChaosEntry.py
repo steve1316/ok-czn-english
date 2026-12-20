@@ -69,6 +69,8 @@ LOWER_BANNERS = [("Daily Supplies", 0.1, 0.3), ("Login Reward", 0.1, 0.45)]
 SWIPED_UP = (0.12, 0.2)
 # Where the column ends after a swipe down, back toward its top.
 SCROLLED_DOWN = (0.12, 0.8)
+# How far below their resting place the banners were read on PC while the list sprang back from a swipe past its top.
+SPRING = 0.035
 EVENT_CHAOS_SIDE = [("Weekly Progress", 0.901, 0.669), ("Supply Store", 0.905, 0.783), ("Move to Galactic Disaster", *MOVE_TO)]
 OTHER_SIDE = [("Event Period", 0.7, 0.2), ("Go", 0.86, 0.89)]
 
@@ -235,6 +237,25 @@ class TestEventChaos(unittest.TestCase):
         screens["home"] = (screens["home"][0], [(STAR, "event lower")])
         screens["event lower"] = (screens["event lower"][0], screens["event lower"][1] + [(SCROLLED_DOWN, "event 0")])
         game = game_on("home", screens=screens, kind=EVENT_CHAOS)
+        handled, give_up = run_handler(game)
+        self.assertTrue(handled)
+        give_up.assert_not_called()
+        self.assertEqual(game.screen, "event map")
+
+    def test_a_list_springing_back_from_a_swipe_is_read_once_it_stops(self):
+        """A swipe past the top springs the list back after the read, and on PC a tap that far off lands between two banners."""
+        game = game_on("home", screens=event_screens(1), kind=EVENT_CHAOS)
+        swipe, springing = game.swipe_relative, []
+
+        def drag(*args, **kwargs):
+            swipe(*args, **kwargs)
+            springing.append(True)
+
+        def read(*args, **kwargs):
+            shift = SPRING if springing and springing.pop() else 0
+            return [FakeBox(text, x, y + shift) for text, x, y in game.screens[game.screen][0]]
+
+        game.swipe_relative, game.ocr = drag, read
         handled, give_up = run_handler(game)
         self.assertTrue(handled)
         give_up.assert_not_called()

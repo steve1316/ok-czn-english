@@ -12,7 +12,6 @@ from src.en.daily_screens import HOME_MENU
 from src.en.daily_screens import JobFailed
 from src.en.daily_screens import WAKE
 from src.en.daily_screens import at_home
-from src.en.daily_screens import look
 from src.en.daily_screens import looks
 from src.en.daily_screens import tap_box
 from src.en.daily_screens import wait_text
@@ -68,6 +67,10 @@ SWIPE_UP = (0.12, 0.8, 0.12, 0.2)
 SWIPE_DOWN = (0.12, 0.2, 0.12, 0.8)
 # Swipes each way along the Event list. The PC client's list ran to three screens.
 MAX_PAGES = 5
+# How long a swiped list gets to hold still. On PC it springs back from past either end, by 0.035 of the screen, after the first read.
+SETTLE_WAIT = 2
+# How far a banner may drift between two reads and still count as holding still, for OCR's own jitter.
+STILL = 0.01
 # How far under the hub's "Chaos" node its "Weekly Progress" line sits, down and across. Measured at 0.040 and 0.021.
 UNDER_CHAOS = (0.06, 0.05)
 # Seconds for an opened banner and for the event hub to draw.
@@ -167,6 +170,22 @@ def banners(task) -> list:
     return found
 
 
+def swipe_list(task, path: tuple) -> None:
+    """Swipe the Event list and look until its banners hold still, so a tap lands where a banner rests and not where it sprang from.
+
+    Args:
+        task: The running task, on the Event list.
+        path: The swipe, as `SWIPE_UP` or `SWIPE_DOWN`.
+    """
+    task.swipe_relative(*path, duration=0.5, settle_time=0.3)
+    before = None
+    for _ in looks(task, SETTLE_WAIT):
+        now = [centre_of(box, task.width, task.height)[1] for box in banners(task)]
+        if before is not None and len(now) == len(before) and all(abs(a - b) <= STILL for a, b in zip(now, before)):
+            return
+        before = now
+
+
 def to_top(task) -> None:
     """Swipe the Event list down until its banners stop changing, since it opens on the last event looked at.
 
@@ -175,8 +194,7 @@ def to_top(task) -> None:
     """
     before = [folded(box.name) for box in banners(task)]
     for _ in range(MAX_PAGES):
-        task.swipe_relative(*SWIPE_DOWN, duration=0.5, settle_time=0.3)
-        look(task)
+        swipe_list(task, SWIPE_DOWN)
         after = [folded(box.name) for box in banners(task)]
         if after == before:
             return
@@ -230,8 +248,7 @@ def walk_event(task) -> None:
     tried = set()
     for page in range(MAX_PAGES):
         if page:
-            task.swipe_relative(*SWIPE_UP, duration=0.5, settle_time=0.3)
-            look(task)
+            swipe_list(task, SWIPE_UP)
         # The column stays put while the right half changes, so the boxes from this one look hold their places.
         fresh = [banner for banner in banners(task) if folded(banner.name) not in tried]
         if page and not fresh:
