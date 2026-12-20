@@ -281,6 +281,8 @@ def apply():
             return original(task)
 
         patched_handle_save_target_member._en_skips_when_present = True
+        # Under the handler's own name, so the installs that anchor on it still find it.
+        patched_handle_save_target_member.__name__ = original.__name__
         replace("handle_save_target_member", patched_handle_save_target_member)
 
     register(install)

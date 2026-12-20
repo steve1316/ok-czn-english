@@ -635,6 +635,33 @@ msgstr "自动"
 msgid "Desire Faction"
 msgstr "Desire Faction"
 
+msgid "Chaos Type"
+msgstr "Chaos Type"
+
+msgid "Regular"
+msgstr "Regular"
+
+msgid "Event"
+msgstr "Event"
+
+msgid "Regular Chaos Map"
+msgstr "Regular Chaos Map"
+
+msgid "The Blue Pot"
+msgstr "The Blue Pot"
+
+msgid "Twin Star's Shadow"
+msgstr "Twin Star's Shadow"
+
+msgid "City of Mist"
+msgstr "City of Mist"
+
+msgid "Swamp of Judgment"
+msgstr "Swamp of Judgment"
+
+msgid "The Foretold Ruin"
+msgstr "The Foretold Ruin"
+
 msgid "Map"
 msgstr "地图"
 
