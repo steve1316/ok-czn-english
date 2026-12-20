@@ -31,9 +31,13 @@ ANCHORLESS = ()
 # Framework lines dropped before any handler sees them. Dragging the app window posts a config save per step, and ok-script
 # logs every older save it folds away.
 NOISE = ("handler:removing duplicate task",)
+# Framework lines worth writing once. ok-script repeats this one every 0.2 s for each emulator window it was not asked to use.
+ONCE = ("capture:player id check failed",)
 # Stands for a row that has never been reported, so that a genuine None is still a change worth echoing once.
 UNREPORTED = object()
 
+# Lines from `ONCE` already written.
+_seen: set[str] = set()
 _patched = False
 
 
@@ -141,15 +145,20 @@ def reporting(original):
 
 
 def quiet(record):
-    """Drop a framework line that only says the app is busy.
+    """Drop a framework line that only says the app is busy, or that was already written once.
 
     Args:
         record: The log record, from ok-script's one logger.
 
     Returns:
-        False for a line in `NOISE`, so no handler writes it.
+        False for a line in `NOISE` or a repeat of one in `ONCE`, so no handler writes it.
     """
-    return not record.getMessage().startswith(NOISE)
+    message = record.getMessage()
+    if message.startswith(ONCE):
+        if message in _seen:
+            return False
+        _seen.add(message)
+    return not message.startswith(NOISE)
 
 
 def apply():
