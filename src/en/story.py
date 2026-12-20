@@ -184,6 +184,19 @@ def handle_fast_forward(task):
     return True
 
 
+def turn_auto_on(task) -> None:
+    """Tap the battle bar's Auto wherever it shows off.
+
+    Args:
+        task: The running task, in a battle.
+    """
+    frame = frame_of(task)
+    point = auto_off(frame) or button_off(frame, BATTLE_AUTO_IMAGE, AUTO_REGION, BATTLE_AUTO_SLOT)
+    if point is not None:
+        task.log_info("battle Auto is off, turning it on")
+        tap(task, point)
+
+
 def turning_auto_on(auto_check):
     """Wrap upstream's battle Auto check so it turns on the new bar's Auto, which its pixel check no longer sees.
 
@@ -197,11 +210,7 @@ def turning_auto_on(auto_check):
     def handle_battle_auto_check(task):
         on_battle = auto_check(task)
         if on_battle:
-            frame = frame_of(task)
-            point = auto_off(frame) or button_off(frame, BATTLE_AUTO_IMAGE, AUTO_REGION, BATTLE_AUTO_SLOT)
-            if point is not None:
-                task.log_info("battle Auto is off, turning it on")
-                tap(task, point)
+            turn_auto_on(task)
         return on_battle
 
     return handle_battle_auto_check

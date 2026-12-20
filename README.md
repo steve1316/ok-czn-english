@@ -72,11 +72,12 @@ time elapsed, the last thing the bot did, floor, credits, runs finished, the tea
 - Skips through the story while playing out story battles as well.
 
 ### Daily
-- Does the day's chores in Ark City, starting from the home screen. Each one has its own switch.
+- Does the day's chores in Ark City and Simulation, starting from the home screen. Each one has its own switch.
 - Orders the free drink at the Garden Cafe, as Aether right away or as a bottle to keep.
 - Approves the waiting policies at the Policy Office, picking the document of each pair that helps the operation's targets most. A new operation's objective is picked by your list of rewards.
 - Uses up your Communication Passes on excursions. Combatants under Affinity 20 go first, and their Affinity level rewards are claimed.
-- Never spends Crystals.
+- Spends your Aether in Combat Training on up to three stages you pick, each for a set number of runs or until the Aether runs out. Your saved team fights with Auto and Fast-Forward on, at the highest difficulty you have unlocked or one you choose.
+- Spends Crystals only on Aether Refills, which are off by default. The setting warns what the daily number costs, and refills you bought yourself count toward it.
 
 ## Cards and equipment
 
