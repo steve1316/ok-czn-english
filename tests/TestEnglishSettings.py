@@ -261,7 +261,7 @@ class TestChaosEntry(unittest.TestCase):
         keys = list(chaos.default_config)
         language = keys.index("游戏语言")
         self.assertEqual([overrides.CHAOS_TYPE, overrides.CHAOS_MAP], keys[language + 1:language + 3])
-        self.assertEqual(overrides.REGULAR_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
+        self.assertEqual(overrides.EVENT_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
         self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS, overrides.ZERO_SYSTEM], chaos.config_type[overrides.CHAOS_TYPE]["options"])
         self.assertEqual(overrides.CHAOS_MAPS[0], chaos.default_config[overrides.CHAOS_MAP])
         self.assertEqual(list(overrides.CHAOS_MAPS), chaos.config_type[overrides.CHAOS_MAP]["options"])

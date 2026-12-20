@@ -23,7 +23,6 @@ from src.en.overrides import CHAOS_MAP
 from src.en.overrides import CHAOS_MAPS
 from src.en.overrides import CHAOS_TYPE
 from src.en.overrides import EVENT_CHAOS
-from src.en.overrides import REGULAR_CHAOS
 from src.en.overrides import ZERO_SYSTEM
 from src.en.quality import fold
 from src.en.screen import centre_of
@@ -289,7 +288,7 @@ def handle_chaos_entry(task) -> bool:
         # The looks left the raw English read in place, which the handlers below would compare their Chinese against.
         task.all_texts = chaos_read
         return False
-    kind = task.config.get(CHAOS_TYPE, REGULAR_CHAOS)
+    kind = task.config.get(CHAOS_TYPE, EVENT_CHAOS)
     try:
         if kind == EVENT_CHAOS:
             walk_event(task)

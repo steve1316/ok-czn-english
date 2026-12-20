@@ -328,7 +328,7 @@ def reshape(task):
         task.config_type[DRAFTED_COMBATANT] = {"type": "drop_down", "options": [AUTO_DRAFT, *COMBATANTS]}
 
     if FARMED_COMBATANT in task.default_config:
-        task.default_config[CHAOS_TYPE] = REGULAR_CHAOS
+        task.default_config[CHAOS_TYPE] = EVENT_CHAOS
         task.config_type[CHAOS_TYPE] = {"type": "drop_down", "options": [REGULAR_CHAOS, EVENT_CHAOS, ZERO_SYSTEM]}
         task.default_config[CHAOS_MAP] = CHAOS_MAPS[0]
         task.config_type[CHAOS_MAP] = {"type": "drop_down", "options": list(CHAOS_MAPS)}
