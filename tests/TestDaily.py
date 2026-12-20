@@ -154,10 +154,13 @@ class TestScreens(unittest.TestCase):
                 self.assertEqual(1, len(self.go_home_from(texts, (button, "home"))))
 
     def test_a_finished_operation_is_confirmed_on_the_way_home(self):
-        # The last policy of the day can end one, and Back does nothing on its review.
-        game = FakeGame({"review": ([("Achievement Reward", 0.651, 0.703), ("Confirm", 0.918, 0.918)], [((0.918, 0.918), "home")]), "home": HOME}, "review")
-        daily_screens.go_home(game)
-        self.assertEqual("home", game.screen)
+        # The last policy of the day can end one, and a Chaos run ends on its Weekly Progress. Back does nothing on either.
+        for caption in ("Achievement Reward", "Weekly Progress +4000"):
+            with self.subTest(caption):
+                screen = ([(caption, 0.651, 0.703), ("Confirm", 0.918, 0.918)], [((0.918, 0.918), "home")])
+                game = FakeGame({"review": screen, "home": HOME}, "review")
+                daily_screens.go_home(game)
+                self.assertEqual("home", game.screen)
 
     def test_a_hold_stops_the_job_without_using_up_its_wait(self):
         game = FakeGame({"map": ([("Garden Cafe", 0.444, 0.922)], [])}, "map")

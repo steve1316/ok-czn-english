@@ -253,6 +253,32 @@ class TestDesireFaction(unittest.TestCase):
                 self.assertIn(label, msgids)
 
 
+class TestChaosEntry(unittest.TestCase):
+    """Where a Chaos run started on the home screen goes, added fork-side under the game language row."""
+
+    def test_chaos_picks_where_to_play(self):
+        chaos = reshaped({"游戏语言": "简体中文", overrides.FARMED_COMBATANT: ""})
+        keys = list(chaos.default_config)
+        language = keys.index("游戏语言")
+        self.assertEqual([overrides.CHAOS_TYPE, overrides.CHAOS_MAP], keys[language + 1:language + 3])
+        self.assertEqual(overrides.REGULAR_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
+        self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS], chaos.config_type[overrides.CHAOS_TYPE]["options"])
+        self.assertEqual(overrides.CHAOS_MAPS[0], chaos.default_config[overrides.CHAOS_MAP])
+        self.assertEqual(list(overrides.CHAOS_MAPS), chaos.config_type[overrides.CHAOS_MAP]["options"])
+        sortie = reshaped({"卡牌奖励优先级": [], "游戏语言": "简体中文"}).default_config
+        for key in (overrides.CHAOS_TYPE, overrides.CHAOS_MAP):
+            with self.subTest(key=key):
+                self.assertIn(key, chaos.config_description)
+                self.assertNotIn(key, sortie)
+
+    def test_the_labels_and_options_reach_the_ui_through_the_catalog(self):
+        catalog = polib.pofile(str(REPO_ROOT / "i18n" / "zh_CN" / "LC_MESSAGES" / "ok.po"))
+        msgids = {entry.msgid for entry in catalog}
+        for label in (overrides.CHAOS_TYPE, overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS, overrides.CHAOS_MAP, *overrides.CHAOS_MAPS):
+            with self.subTest(label=label):
+                self.assertIn(label, msgids)
+
+
 class TestBuyCards(unittest.TestCase):
     """The shop's card switch, added fork-side under the shop switch that Chaos and Sortie both declare."""
 

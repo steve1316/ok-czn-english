@@ -18,8 +18,9 @@ from src.en import row_hints
 from src.en.framework import import_ui
 from src.en.etched_memory import ENTER_MEMORY_END, ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
 from src.en.meditation import MEDITATE
-from src.en.overrides import (CAFE_ORDER, DESIRE_FACTION, DIFFICULTY, DRAFTED_COMBATANT, EXCURSIONS, EXTRACT_SPARE, FARMED_COMBATANT, GARDEN_CAFE,
-                              HARDCORE, OBJECTIVE_REWARDS, POLICY_OFFICE, REFILLS, RISK_PICKS, SLOTS, SMART_CARD_PLAY, SORTIE_LEVEL, TRAINING)
+from src.en.overrides import (CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DESIRE_FACTION, DIFFICULTY, DRAFTED_COMBATANT, EXCURSIONS, EXTRACT_SPARE,
+                              FARMED_COMBATANT, GARDEN_CAFE, HARDCORE, OBJECTIVE_REWARDS, POLICY_OFFICE, REFILLS, RISK_PICKS, SLOTS, SMART_CARD_PLAY,
+                              SORTIE_LEVEL, TRAINING)
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE, SAVE_LIMIT_KEY
 from src.en.rest import SHOP_SETTING
 from src.en.shop import BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS
@@ -27,10 +28,10 @@ from src.en.zero_system import CODEX, CODEX_MERGE, CODEX_SEASON, MAX_MERGES
 
 logger = Logger.get_logger(__name__)
 
-# The settings shown first and never folded, in this order: the lead combatant and the loot claim, then the run, then the rest of
-# the party, then what rerolls the Chaos start page. Chaos claims through the first loot key and Sortie through the second. The last
-# two rows are all of Daily's.
-TOP = [FARMED_COMBATANT, DRAFTED_COMBATANT, "领取奖励(只使用验证卡)", "领取奖励", "几轮后停止(0为不停止)", "第几层boss前自动暂停", "只打第一层",
+# The settings shown first and never folded, in this order: where Chaos goes from home, the lead combatant and the loot claim, then
+# the run, then the rest of the party, then what rerolls the Chaos start page. Chaos claims through the first loot key and Sortie
+# through the second. The last two rows are all of Daily's.
+TOP = [CHAOS_TYPE, CHAOS_MAP, FARMED_COMBATANT, DRAFTED_COMBATANT, "领取奖励(只使用验证卡)", "领取奖励", "几轮后停止(0为不停止)", "第几层boss前自动暂停", "只打第一层",
        "主战员优先级", "拉黑主战员", SORTIE_LEVEL, HARDCORE, RISK_PICKS,
        SAVE_LIMIT_KEY, REOBSERVE, MODIFIER_BLACKLIST, "刷初始卡牌", "刷空档",
        GARDEN_CAFE, CAFE_ORDER, POLICY_OFFICE, OBJECTIVE_REWARDS, EXCURSIONS,

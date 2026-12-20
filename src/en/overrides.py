@@ -55,6 +55,12 @@ NO_COMBATANT = "(none)"
 # Season 4's Desire faction, added the same way and for the same reason: it postdates the settings upstream
 # ships. Desire cards only exist in Chaos, so it is anchored on `FARMED_COMBATANT` rather than a list Sortie shares.
 DESIRE_FACTION = "Desire Faction"
+# Where a Chaos run started on the home screen goes, and the Regular Chaos map it enters, by its name in the game's list from left to right.
+# Read by `src/en/chaos_entry.py`, which imports this module.
+CHAOS_TYPE = "Chaos Type"
+REGULAR_CHAOS, EVENT_CHAOS = "Regular", "Event"
+CHAOS_MAP = "Regular Chaos Map"
+CHAOS_MAPS = ("The Blue Pot", "Twin Star's Shadow", "City of Mist", "Swamp of Judgment", "The Foretold Ruin")
 # Extract every non-Mythic piece for Credits instead of equipping it. Here rather than in `src/en/equipment.py`, which imports this module.
 EXTRACT_SPARE = "Extract Spare Equipment"
 # The Lv.80 Risk Modifiers to turn on before each Sortie run. Here rather than in `src/en/sortie_loop.py`, which imports this module.
@@ -140,6 +146,8 @@ DESCRIPTIONS = {
     "获得卡牌优先级": "Preferred cards when the run offers a card to obtain.",
     PLAYS_ITS_OWN_CARDS: "Order to play cards in battle. Needs shortcut key display turned on in the game's"
                          " settings.",
+    CHAOS_TYPE: "Where a run started on the home screen goes. A run started on a map screen plays that map.",
+    CHAOS_MAP: "The map Regular Chaos enters.",
     DESIRE_FACTION: "Which Desire faction to build towards. Every Desire card and event option pushes this one higher.",
     SMART_CARD_PLAY: "Choose battle cards by cost, type and effect text instead of pressing every hotkey in turn.",
     "装备1号位优先级": "Preferred equipment for the first slot, best first.",
@@ -320,6 +328,12 @@ def reshape(task):
         task.config_type[DRAFTED_COMBATANT] = {"type": "drop_down", "options": [AUTO_DRAFT, *COMBATANTS]}
 
     if FARMED_COMBATANT in task.default_config:
+        task.default_config[CHAOS_TYPE] = REGULAR_CHAOS
+        task.config_type[CHAOS_TYPE] = {"type": "drop_down", "options": [REGULAR_CHAOS, EVENT_CHAOS]}
+        task.default_config[CHAOS_MAP] = CHAOS_MAPS[0]
+        task.config_type[CHAOS_MAP] = {"type": "drop_down", "options": list(CHAOS_MAPS)}
+        place_under(task.default_config, CHAOS_TYPE, MODE_KEY)
+        place_under(task.default_config, CHAOS_MAP, CHAOS_TYPE)
         task.default_config[DESIRE_FACTION] = DEFAULT_FACTION
         task.config_type[DESIRE_FACTION] = {"type": "drop_down", "options": list(FACTIONS)}
         # Season 5's settings, added for the same reason and anchored the same way.
