@@ -157,6 +157,17 @@ class TestRegularChaos(unittest.TestCase):
         self.assertEqual(game.screen, CHAOS_MAPS[0])
 
 
+    def test_a_home_caption_misread_for_a_moment_still_counts_as_home(self):
+        """The menu animates in, and OCR drops the caption's first letter on some frames. Upstream stops the mode on that frame's Story button."""
+        misread = [("故事", 0.885, 0.158), ("perational Command", 0.834, 0.268), ("Ark City", 0.883, 0.521), ("Chaos", *CHAOS_BUTTON)]
+        game = game_on("home", translated=misread)
+        read_screen = game.ocr
+        reads = iter([[FakeBox(text, x, y) for text, x, y in misread]])
+        game.ocr = lambda *args, **kwargs: next(reads, None) or read_screen(*args, **kwargs)
+        handled, _ = run_handler(game)
+        self.assertTrue(handled)
+        self.assertEqual(game.screen, CHAOS_MAPS[0])
+
 
 class TestPlace(unittest.TestCase):
 

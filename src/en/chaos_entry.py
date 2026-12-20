@@ -30,8 +30,11 @@ from src.en.story import tap
 
 logger = Logger.get_logger(__name__)
 
-# The one home caption Chaos's own pass leaves in English, so spotting home costs no extra read.
-HOME_CAPTION = "Operational Command"
+# What marks the home screen in Chaos's own pass, so spotting it costs no extra read. 故事 is the Story button upstream stops a mode on,
+# and OCR reads the other caption as "perational Command" on some frames while the menu animates in.
+HOME_MARKS = ("Command", "故事")
+# Seconds of raw looks for the home screen to read whole.
+HOME_WAIT = 3
 MANIFESTATION = "Chaos Manifestation"
 # The map screen's Enter button, which Chaos's own pass reads as 进入.
 ENTER = ("Enter", "进入")
@@ -232,10 +235,9 @@ def handle_chaos_entry(task) -> bool:
     Returns:
         True when the run was on the home screen, whether or not the walk got there. False anywhere else.
     """
-    if text_in_region(task, HOME_CAPTION, HOME_MENU) is None:
+    if not any(text_in_region(task, mark, HOME_MENU) for mark in HOME_MARKS):
         return False
-    look(task)
-    if not at_home(task):
+    if not seek(task, lambda task: at_home(task) or None, HOME_WAIT):
         return False
     kind = task.config.get(CHAOS_TYPE, REGULAR_CHAOS)
     try:
