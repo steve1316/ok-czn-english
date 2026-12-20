@@ -38,6 +38,8 @@ WAKE = (0.4, 0.2)
 DATE_CHANGED = "date has changed"
 # The review that ends a Policy Office operation, which only Confirm gets past. The screen that picks the next one says it too.
 REVIEW = "Achievement Reward"
+# The result an Event Chaos run ends on, which only Confirm gets past.
+WEEKLY_RESULT = "Weekly Progress"
 # The line under every reward panel, and where it sits.
 TAP_TO_CLOSE = "Tap to close"
 CLOSE = (0.5, 0.935)
@@ -275,7 +277,7 @@ def go_home(task) -> None:
             if taps > MAX_TAPS:
                 break
         confirm, cancel = (text_in_region(task, caption, EVERYWHERE) for caption in ("Confirm", "Cancel"))
-        if confirm is not None and any(text_in_region(task, caption, EVERYWHERE) for caption in (DATE_CHANGED, REVIEW)):
+        if confirm is not None and any(text_in_region(task, caption, EVERYWHERE) for caption in (DATE_CHANGED, REVIEW, WEEKLY_RESULT)):
             tap_box(task, confirm)
         elif cancel is not None:
             tap_box(task, cancel)
