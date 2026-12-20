@@ -20,12 +20,12 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import theme
 
 from src.en.etched_memory import ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
-from src.en.overrides import CAFE_ORDER, DIFFICULTY, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, SLOTS, TOOLTIPS, TRAINING
+from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EVENT_CHAOS, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, SLOTS, TOOLTIPS, TRAINING
 from src.en.refills import refill_warning
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE
 from src.en.rest import SHOP_SETTING
 from src.en.shop import BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS
-from src.en.zero_system import CODEX, CODEX_SEASON, seasons_for
+from src.en.zero_system import CODEX, CODEX_MERGE, CODEX_SEASON, MAX_MERGES, seasons_for
 
 # The line shown under the Floor 1 Epiphany row while it cannot run. `{}` is the controlling row's label.
 NEEDS_AN_ENTRY = "Needs an entry in {}."
@@ -59,6 +59,18 @@ def unpicked(value):
         True when the slot is off.
     """
     return value == OFF
+
+
+def event_chaos(value):
+    """Say whether Chaos is set to play this week's Event Chaos, which has no map to pick and no Codex to hunt.
+
+    Args:
+        value: The `CHAOS_TYPE` row's saved value.
+
+    Returns:
+        True for Event Chaos.
+    """
+    return value == EVENT_CHAOS
 
 
 @dataclass(frozen=True)
@@ -99,6 +111,7 @@ RULES = {
     **{runs: Rule(stage, unpicked) for stage, runs in SLOTS},
     DIFFICULTY: Rule(TRAINING, operator.not_),
     REFILLS: Rule(TRAINING, operator.not_),
+    **{key: Rule(CHAOS_TYPE, event_chaos) for key in (CHAOS_MAP, CODEX, CODEX_SEASON, CODEX_MERGE, MAX_MERGES)},
 }
 
 

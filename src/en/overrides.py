@@ -58,7 +58,7 @@ DESIRE_FACTION = "Desire Faction"
 # Where a Chaos run started on the home screen goes, and the Regular Chaos map it enters, by its name in the game's list from left to right.
 # Read by `src/en/chaos_entry.py`, which imports this module.
 CHAOS_TYPE = "Chaos Type"
-REGULAR_CHAOS, EVENT_CHAOS = "Regular", "Event"
+REGULAR_CHAOS, EVENT_CHAOS, ZERO_SYSTEM = "Regular", "Event", "Zero System"
 CHAOS_MAP = "Regular Chaos Map"
 CHAOS_MAPS = ("The Blue Pot", "Twin Star's Shadow", "City of Mist", "Swamp of Judgment", "The Foretold Ruin")
 # Extract every non-Mythic piece for Credits instead of equipping it. Here rather than in `src/en/equipment.py`, which imports this module.
@@ -146,7 +146,7 @@ DESCRIPTIONS = {
     "获得卡牌优先级": "Preferred cards when the run offers a card to obtain.",
     PLAYS_ITS_OWN_CARDS: "Order to play cards in battle. Needs shortcut key display turned on in the game's"
                          " settings.",
-    CHAOS_TYPE: "Where a run started on the home screen goes. A run started on a map screen plays that map.",
+    CHAOS_TYPE: f"Where a run started on the home screen goes. {ZERO_SYSTEM} hunts a Codex. A run started on a map screen plays that map.",
     CHAOS_MAP: "The map Regular Chaos enters.",
     DESIRE_FACTION: "Which Desire faction to build towards. Every Desire card and event option pushes this one higher.",
     SMART_CARD_PLAY: "Choose battle cards by cost, type and effect text instead of pressing every hotkey in turn.",
@@ -329,7 +329,7 @@ def reshape(task):
 
     if FARMED_COMBATANT in task.default_config:
         task.default_config[CHAOS_TYPE] = REGULAR_CHAOS
-        task.config_type[CHAOS_TYPE] = {"type": "drop_down", "options": [REGULAR_CHAOS, EVENT_CHAOS]}
+        task.config_type[CHAOS_TYPE] = {"type": "drop_down", "options": [REGULAR_CHAOS, EVENT_CHAOS, ZERO_SYSTEM]}
         task.default_config[CHAOS_MAP] = CHAOS_MAPS[0]
         task.config_type[CHAOS_MAP] = {"type": "drop_down", "options": list(CHAOS_MAPS)}
         place_under(task.default_config, CHAOS_TYPE, MODE_KEY)

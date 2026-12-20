@@ -716,6 +716,9 @@ msgstr "拉黑词条"
 msgid "Zero System"
 msgstr "零式系统"
 
+msgid "Chaos and Zero System"
+msgstr "卡厄思与零式系统"
+
 msgid "Codex"
 msgstr "法典"
 

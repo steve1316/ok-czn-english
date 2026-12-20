@@ -262,7 +262,7 @@ class TestChaosEntry(unittest.TestCase):
         language = keys.index("游戏语言")
         self.assertEqual([overrides.CHAOS_TYPE, overrides.CHAOS_MAP], keys[language + 1:language + 3])
         self.assertEqual(overrides.REGULAR_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
-        self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS], chaos.config_type[overrides.CHAOS_TYPE]["options"])
+        self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS, overrides.ZERO_SYSTEM], chaos.config_type[overrides.CHAOS_TYPE]["options"])
         self.assertEqual(overrides.CHAOS_MAPS[0], chaos.default_config[overrides.CHAOS_MAP])
         self.assertEqual(list(overrides.CHAOS_MAPS), chaos.config_type[overrides.CHAOS_MAP]["options"])
         sortie = reshaped({"卡牌奖励优先级": [], "游戏语言": "简体中文"}).default_config
@@ -417,11 +417,14 @@ class TestSeasonSections(unittest.TestCase):
         self.assertEqual(set(), set(laid_out) - shown)
 
     def test_every_rule_greys_a_row_under_its_controller(self):
-        # A rule whose controller is in another section, or below it, greys a row for a reason the user cannot see.
+        # A rule whose controller is in another section, or below it, greys a row for a reason the user cannot see. The top rows are
+        # never folded and sit above every section, so one of them may govern a folded row.
         lists = [sections.TOP, *(keys for _, keys in sections.SECTIONS)]
         for key, rule in row_hints.RULES.items():
             with self.subTest(key=key):
                 (keys,) = [keys for keys in lists if key in keys]
+                if rule.controller in sections.TOP and keys is not sections.TOP:
+                    continue
                 self.assertLess(keys.index(rule.controller), keys.index(key))
 
     def test_the_titles_reach_the_ui_through_the_catalog(self):
