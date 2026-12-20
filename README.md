@@ -60,7 +60,8 @@ time elapsed, the last thing the bot did, floor, credits, runs finished, the tea
 - Uses your free Command Delegations first, and never spends paid ones.
 - Handles season-specific mechanics such as Season 3 Persona cards, the Season 4 **Desire Faction** you pick, and Season 5
   Memory cards.
-- Stops after a set number of runs, or pauses before a chosen boss so you can take over.
+- Stops after a set number of runs, once the last one has played out, or pauses before a chosen boss so you can take over.
+- Goes back to the home screen when it stops itself. Sortie does too.
 
 ### Sortie
 - Fights every battle itself. **Smart Card Play** works out the best play from each card's cost, kind and effect text.
