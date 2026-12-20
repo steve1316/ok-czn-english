@@ -41,7 +41,7 @@
    - For Chaos Manifestation, turn on the game's automatic combat and story playback.
 4. **Pick the PC game or your emulator** in the app.
 5. **Pick a mode** on the **Tasks** page and press **Run task**.
-   - For Chaos, open the one you want to farm first, Event Chaos included. Started from the home screen, the mode stops itself.
+   - For Chaos, open the one you want to farm first, or start on the home screen and set **Chaos Type** to Regular or Event.
 
 ## The Tasks page
 
@@ -54,6 +54,7 @@ time elapsed, the last thing the bot did, floor, credits, runs finished, the tea
 
 ### Chaos Manifestation
 - Plays whole runs: routes, events, card rewards, shops and rest stops. The game's own auto-battle fights.
+- Starts from the home screen too: goes to Regular Chaos on the map you pick, or finds this week's Event Chaos.
 - Farms save data for one combatant, keeping only saves above the size you set.
 - Re-observes a Chaos map whose modifiers you have blacklisted.
 - Uses your free Command Delegations first, and never spends paid ones.
