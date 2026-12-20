@@ -11,9 +11,14 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "ok_tasks"))
+
+import utils_chaos  # noqa: E402
+import utils_sortie  # noqa: E402
 
 from src.en import chaos_entry  # noqa: E402
 from src.en import daily_screens  # noqa: E402
+from src.en import navigation  # noqa: E402
 from src.en.overrides import CHAOS_MAP  # noqa: E402
 from src.en.overrides import CHAOS_MAPS  # noqa: E402
 from src.en.overrides import CHAOS_TYPE  # noqa: E402
@@ -151,6 +156,26 @@ class TestRegularChaos(unittest.TestCase):
         self.assertTrue(handled)
         self.assertEqual(game.screen, CHAOS_MAPS[0])
 
+
+
+class TestPlace(unittest.TestCase):
+
+    def test_the_walk_runs_ahead_of_the_home_screen_stop_in_the_real_list(self):
+        """Navigation swaps out the anchor before this install runs, and upstream stops any mode that sees the home screen."""
+        with (
+            mock.patch.dict(sys.modules, utils_chaos=utils_chaos, utils_sortie=utils_sortie),
+            mock.patch.dict(vars(utils_chaos)),
+            mock.patch.object(utils_chaos, "PAGE_HANDLERS", list(utils_chaos.PAGE_HANDLERS)),
+            mock.patch.object(utils_sortie, "PAGE_HANDLERS", list(utils_sortie.PAGE_HANDLERS)),
+            mock.patch.object(navigation, "_patched", False),
+            mock.patch.object(navigation, "register", lambda install: install()),
+        ):
+            navigation.apply()
+            chaos_entry.install()
+            names = [handler.__name__ for handler in utils_chaos.PAGE_HANDLERS]
+        self.assertIn("handle_chaos_entry", names)
+        self.assertEqual(names.index("handle_chaos_entry") + 1, names.index("handle_save_target_member"))
+        self.assertLess(names.index("handle_chaos_entry"), names.index("handle_non_battle_page"))
 
 
 class TestEventChaos(unittest.TestCase):
