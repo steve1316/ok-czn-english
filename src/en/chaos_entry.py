@@ -21,8 +21,12 @@ from src.en.handlers import register
 from src.en.overrides import CHAOS_MAP
 from src.en.overrides import CHAOS_MAPS
 from src.en.overrides import CHAOS_TYPE
+from src.en.overrides import EVENT_CHAOS
 from src.en.overrides import REGULAR_CHAOS
+from src.en.screen import centre_of
+from src.en.screen import in_region
 from src.en.screen import text_in_region
+from src.en.story import tap
 
 logger = Logger.get_logger(__name__)
 
@@ -40,6 +44,26 @@ MAX_SWIPES = 3
 # Seconds to wait for the list to settle after a swipe.
 SWIPE_WAIT = 2
 NOT_LETTERS = re.compile(r"[^a-z0-9]")
+# The calendar icon with the star on the home screen, which opens the Event list.
+STAR = (0.777, 0.05)
+TITLE_BAR = (0.0, 0.0, 0.3, 0.1)
+# The Event list's banner column, below its "Recommended Events" header, and the headers that are not banners.
+EVENT_COLUMN = (0.0, 0.17, 0.25, 1.0)
+EVENT_HEADERS = ("Recommended Events", "Regular Events")
+# A banner caption's second line sits this close under its first. Banners are ~0.125 apart.
+SAME_BANNER = 0.06
+# What an open banner's right half shows only for the Event Chaos.
+EVENT_MARKERS = ("Weekly Progress", "Supply Store")
+RIGHT_HALF = (0.5, 0.0, 1.0, 1.0)
+MOVE_TO = "Move to"
+MOVE_CORNER = (0.6, 0.8, 1.0, 1.0)
+SWIPE_UP = (0.12, 0.8, 0.12, 0.2)
+# How far under the hub's "Chaos" node its "Weekly Progress" line sits, down and across. Measured at 0.040 and 0.021.
+UNDER_CHAOS = (0.06, 0.05)
+# Seconds for an opened banner and for the event hub to draw.
+BANNER_WAIT = 2
+HUB_WAIT = 10
+NO_EVENT_CHAOS = "No Event Chaos is running right now"
 
 _patched = False
 
@@ -70,20 +94,21 @@ def map_box(task, name: str):
     return next((box for box in task.all_texts or [] if wanted in folded(box.name)), None)
 
 
-def seek_map(task, name: str):
-    """Look for a map's name until it shows or the list has had time to settle.
+def seek(task, find, seconds: float):
+    """Keep looking until a finder answers or time runs out.
 
     Args:
-        task: The running task, on the map list.
-        name: The map's name as the settings give it.
+        task: The running task.
+        find: Called with the task after each look. Returns what it found, or None.
+        seconds: How long to keep looking.
 
     Returns:
-        The OCR box of the name, or None when it never shows.
+        What `find` last answered, None when it never found anything.
     """
-    for _ in looks(task, SWIPE_WAIT):
-        box = map_box(task, name)
-        if box is not None:
-            return box
+    for _ in looks(task, seconds):
+        found = find(task)
+        if found is not None:
+            return found
     return None
 
 
@@ -103,13 +128,99 @@ def walk_regular(task, name: str) -> None:
     for swipe in (None, *[SWIPE_LEFT] * MAX_SWIPES, *[SWIPE_RIGHT] * MAX_SWIPES * 2):
         if swipe is not None:
             task.swipe_relative(*swipe, duration=0.5, settle_time=0.3)
-        box = seek_map(task, name)
+        box = seek(task, lambda task: map_box(task, name), SWIPE_WAIT)
         if box is not None:
             logger.info(f"opening {name} from the Regular Chaos list")
             tap_box(task, box)
             wait_text(task, ENTER, ENTER_CORNER)
             return
     raise JobFailed(f"{name} is not in the Regular Chaos list")
+
+
+def banners(task) -> list:
+    """Read the Event list's banners down its left column, one caption box each.
+
+    Args:
+        task: The running task, on the Event list.
+
+    Returns:
+        The first caption line of each banner, top to bottom.
+    """
+    headers = {folded(header) for header in EVENT_HEADERS}
+    found = []
+    for box in sorted(task.all_texts or [], key=lambda box: box.y):
+        if folded(box.name) in headers or not in_region(box, EVENT_COLUMN, task.width, task.height):
+            continue
+        if found and centre_of(box, task.width, task.height)[1] - centre_of(found[-1], task.width, task.height)[1] < SAME_BANNER:
+            continue
+        found.append(box)
+    return found
+
+
+def event_chaos_shows(task):
+    """Say whether the open banner is the Event Chaos.
+
+    Args:
+        task: The running task, on the Event list.
+
+    Returns:
+        True when both markers are on the right half, otherwise None so `seek` keeps looking.
+    """
+    return all(text_in_region(task, marker, RIGHT_HALF) for marker in EVENT_MARKERS) or None
+
+
+def hub_chaos(task):
+    """Find the event hub's Chaos node, the "Chaos" caption with "Weekly Progress" just under it.
+
+    Args:
+        task: The running task, on the event hub.
+
+    Returns:
+        The node's "Chaos" box, or None when it is not on screen.
+    """
+    boxes = task.all_texts or []
+    lines = [centre_of(box, task.width, task.height) for box in boxes if "weeklyprogress" in folded(box.name)]
+    for box in boxes:
+        if folded(box.name) != "chaos":
+            continue
+        x, y = centre_of(box, task.width, task.height)
+        if any(0 < below - y <= UNDER_CHAOS[0] and abs(across - x) <= UNDER_CHAOS[1] for across, below in lines):
+            return box
+    return None
+
+
+def walk_event(task) -> None:
+    """Go from the home screen to this week's Event Chaos map screen, through the Event list.
+
+    Args:
+        task: The running task, on the home screen.
+
+    Raises:
+        JobFailed: If a screen on the way never shows or no banner is the Event Chaos.
+    """
+    tap(task, STAR)
+    wait_text(task, ("Event",), TITLE_BAR)
+    tried = set()
+    for swiped in (False, True):
+        if swiped:
+            task.swipe_relative(*SWIPE_UP, duration=0.5, settle_time=0.3)
+            look(task)
+        # The column stays put while the right half changes, so the boxes from this one look hold their places.
+        for banner in banners(task):
+            if folded(banner.name) in tried:
+                continue
+            tried.add(folded(banner.name))
+            tap_box(task, banner)
+            if seek(task, event_chaos_shows, BANNER_WAIT):
+                logger.info(f"the Event Chaos is under {banner.name}")
+                tap_box(task, wait_text(task, (MOVE_TO,), MOVE_CORNER))
+                node = seek(task, hub_chaos, HUB_WAIT)
+                if node is None:
+                    raise JobFailed("the event hub's Chaos node never showed")
+                tap_box(task, node)
+                wait_text(task, ENTER, ENTER_CORNER)
+                return
+    raise JobFailed(NO_EVENT_CHAOS)
 
 
 def handle_chaos_entry(task) -> bool:
@@ -128,7 +239,10 @@ def handle_chaos_entry(task) -> bool:
         return False
     kind = task.config.get(CHAOS_TYPE, REGULAR_CHAOS)
     try:
-        walk_regular(task, task.config.get(CHAOS_MAP, CHAOS_MAPS[0]))
+        if kind == EVENT_CHAOS:
+            walk_event(task)
+        else:
+            walk_regular(task, task.config.get(CHAOS_MAP, CHAOS_MAPS[0]))
     except JobFailed as reason:
         give_up(task, f"Could not reach {kind} Chaos: {reason}")
     return True

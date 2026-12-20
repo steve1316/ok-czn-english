@@ -1,4 +1,5 @@
-"""Check that a Chaos run started on the home screen walks to the picked Regular Chaos map, and that one started anywhere else is left alone.
+"""Check that a Chaos run started on the home screen walks to the picked Regular Chaos map or this week's Event Chaos, and that one started
+anywhere else is left alone.
 
 The screens are the lines read off the emulator at the places they sat, with the map list in the two positions a swipe moves it between.
 """
@@ -16,6 +17,7 @@ from src.en import daily_screens  # noqa: E402
 from src.en.overrides import CHAOS_MAP  # noqa: E402
 from src.en.overrides import CHAOS_MAPS  # noqa: E402
 from src.en.overrides import CHAOS_TYPE  # noqa: E402
+from src.en.overrides import EVENT_CHAOS  # noqa: E402
 from src.en.overrides import REGULAR_CHAOS  # noqa: E402
 from tests.fakes import FakeBox  # noqa: E402
 from tests.fakes import FakeGame  # noqa: E402
@@ -41,7 +43,45 @@ SCREENS = {
 }
 
 
-def game_on(screen, name=CHAOS_MAPS[0], screens=SCREENS, translated=None):
+STAR = (0.777, 0.05)
+MOVE_TO = (0.863, 0.892)
+HUB_CHAOS = (0.203, 0.527)
+STORY = (0.447, 0.369)
+# The Event list's banners down the left column, and where the column ends after a swipe up.
+BANNERS = [("Nightmare Dream Park", 0.11, 0.27), ("A Promise Upon the", 0.098, 0.394), ("Core Break", 0.074, 0.519),
+           ("A Spring Day", 0.081, 0.645), ("Virtual Tactical", 0.099, 0.766)]
+LOWER_BANNERS = [("Daily Supplies", 0.1, 0.3), ("Login Reward", 0.1, 0.45)]
+SWIPED_UP = (0.12, 0.2)
+EVENT_CHAOS_SIDE = [("Weekly Progress", 0.901, 0.669), ("Supply Store", 0.905, 0.783), ("Move to Galactic Disaster", *MOVE_TO)]
+OTHER_SIDE = [("Event Period", 0.7, 0.2), ("Go", 0.86, 0.89)]
+
+
+def event_screens(holder):
+    """Build the Event list with each banner open in turn, and the hub and map behind the one holding the Event Chaos.
+
+    Args:
+        holder: The index into `BANNERS` of the banner whose right side shows the Event Chaos, or None when none does.
+
+    Returns:
+        A screen table that starts at home.
+    """
+    column = [("Event", 0.109, 0.047), ("Recommended Events", 0.089, 0.137), *BANNERS, ("Regular Events", 0.07, 0.845)]
+    taps = [((x, y), f"event {index}") for index, (_, x, y) in enumerate(BANNERS)] + [(SWIPED_UP, "event lower")]
+    screens = {f"event {index}": (column + (EVENT_CHAOS_SIDE if index == holder else OTHER_SIDE),
+                                  taps + ([(MOVE_TO, "hub")] if index == holder else [])) for index in range(len(BANNERS))}
+    lower = [("Event", 0.109, 0.047), ("Regular Events", 0.07, 0.15), *LOWER_BANNERS]
+    screens["event lower"] = (lower + OTHER_SIDE, [((x, y), "event lower") for _, x, y in LOWER_BANNERS])
+    screens["home"] = (SCREENS["home"][0], [(STAR, "event 0")])
+    screens["hub"] = ([("Galactic Disaster", 0.159, 0.045), ("Story", *STORY), ("Chaos", *HUB_CHAOS), ("Weekly Progress", 0.182, 0.567),
+                       ("8000/8000", 0.189, 0.601), ("Supply Store", 0.126, 0.729), ("Nebula", 0.364, 0.793)],
+                      [(HUB_CHAOS, "event map"), (STORY, "story")])
+    screens["event map"] = ([("Chaos", 0.117, 0.046), ("Season Info", 0.3, 0.046), ("Re-observe", 0.773, 0.794), ("Enter", 0.937, 0.899),
+                             ("Weekly Progress", 0.5, 0.886)], [])
+    screens["story"] = ([("Story", 0.1, 0.05)], [])
+    return screens
+
+
+def game_on(screen, name=CHAOS_MAPS[0], screens=SCREENS, translated=None, kind=REGULAR_CHAOS):
     """Set up a Chaos run on a screen, with that screen's text already read by Chaos's own pass.
 
     Args:
@@ -49,34 +89,36 @@ def game_on(screen, name=CHAOS_MAPS[0], screens=SCREENS, translated=None):
         name: The Regular Chaos map picked in the settings.
         screens: The screen table, for a test that changes one.
         translated: What Chaos's own pass read, when it differs from the raw read of `screen`.
+        kind: Which Chaos the settings pick.
 
     Returns:
         The fake game.
     """
-    game = FakeGame(screens, screen, {CHAOS_TYPE: REGULAR_CHAOS, CHAOS_MAP: name})
+    game = FakeGame(screens, screen, {CHAOS_TYPE: kind, CHAOS_MAP: name})
     game.all_texts = [FakeBox(text, x, y) for text, x, y in (translated or screens[screen][0])]
     return game
 
 
+def run_handler(game):
+    """Run the entry handler with the game standing in for the clock and the give-up hook recorded.
+
+    Args:
+        game: The fake game.
+
+    Returns:
+        What the handler returned, and the `give_up` stand-in.
+    """
+    with mock.patch.object(daily_screens, "time", game), mock.patch.object(chaos_entry, "give_up") as give_up:
+        return chaos_entry.handle_chaos_entry(game), give_up
+
+
 class TestRegularChaos(unittest.TestCase):
-
-    def run_handler(self, game):
-        """Run the entry handler with the game standing in for the clock and the give-up hook recorded.
-
-        Args:
-            game: The fake game.
-
-        Returns:
-            What the handler returned, and the `give_up` stand-in.
-        """
-        with mock.patch.object(daily_screens, "time", game), mock.patch.object(chaos_entry, "give_up") as give_up:
-            return chaos_entry.handle_chaos_entry(game), give_up
 
     def test_a_run_started_at_home_reaches_the_picked_map(self):
         for name, place in ((CHAOS_MAPS[0], (0.318, 0.676)), ("The Foretold Ruin", (0.82, 0.676))):
             with self.subTest(name=name):
                 game = game_on("home", name)
-                handled, give_up = self.run_handler(game)
+                handled, give_up = run_handler(game)
                 self.assertTrue(handled)
                 give_up.assert_not_called()
                 self.assertEqual(game.screen, name)
@@ -88,7 +130,7 @@ class TestRegularChaos(unittest.TestCase):
         for screen in ("The Foretold Ruin", "battle"):
             with self.subTest(screen=screen):
                 game = game_on(screen)
-                handled, _ = self.run_handler(game)
+                handled, _ = run_handler(game)
                 self.assertFalse(handled)
                 self.assertEqual(game.taps, [])
                 self.assertEqual(game.drags, [])
@@ -96,7 +138,7 @@ class TestRegularChaos(unittest.TestCase):
     def test_a_map_never_found_stops_the_mode(self):
         screens = {**SCREENS, "maps": (FIRST_VIEW, [])}
         game = game_on("home", "The Foretold Ruin", screens)
-        handled, give_up = self.run_handler(game)
+        handled, give_up = run_handler(game)
         self.assertTrue(handled)
         give_up.assert_called_once()
         self.assertIn("The Foretold Ruin", give_up.call_args[0][1])
@@ -105,9 +147,30 @@ class TestRegularChaos(unittest.TestCase):
     def test_home_is_seen_through_the_translated_read(self):
         translated = [("Operational Command", 0.829, 0.268), ("方舟城市", 0.883, 0.521), ("Chaos", *CHAOS_BUTTON)]
         game = game_on("home", translated=translated)
-        handled, _ = self.run_handler(game)
+        handled, _ = run_handler(game)
         self.assertTrue(handled)
         self.assertEqual(game.screen, CHAOS_MAPS[0])
+
+
+
+class TestEventChaos(unittest.TestCase):
+
+    def test_the_event_with_a_weekly_chaos_is_found_and_entered(self):
+        game = game_on("home", screens=event_screens(1), kind=EVENT_CHAOS)
+        handled, give_up = run_handler(game)
+        self.assertTrue(handled)
+        give_up.assert_not_called()
+        self.assertEqual(game.screen, "event map")
+        self.assertFalse(any(abs(x - STORY[0]) < 0.03 and abs(y - STORY[1]) < 0.03 for _, (x, y) in game.taps))
+
+    def test_no_event_chaos_stops_the_mode(self):
+        game = game_on("home", screens=event_screens(None), kind=EVENT_CHAOS)
+        handled, give_up = run_handler(game)
+        self.assertTrue(handled)
+        self.assertEqual(game.drags, [("event 4", SWIPED_UP)])
+        self.assertIn("event lower", [screen for screen, _ in game.taps])
+        give_up.assert_called_once()
+        self.assertIn("No Event Chaos is running right now", give_up.call_args[0][1])
 
 
 if __name__ == "__main__":
