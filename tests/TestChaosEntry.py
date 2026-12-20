@@ -62,6 +62,8 @@ BANNERS = [("Nightmare Dream Park", 0.11, 0.27), ("A Promise Upon the", 0.098, 0
            ("A Spring Day", 0.081, 0.645), ("Virtual Tactical", 0.099, 0.766)]
 LOWER_BANNERS = [("Daily Supplies", 0.1, 0.3), ("Login Reward", 0.1, 0.45)]
 SWIPED_UP = (0.12, 0.2)
+# Where the column ends after a swipe down, back toward its top.
+SCROLLED_DOWN = (0.12, 0.8)
 EVENT_CHAOS_SIDE = [("Weekly Progress", 0.901, 0.669), ("Supply Store", 0.905, 0.783), ("Move to Galactic Disaster", *MOVE_TO)]
 OTHER_SIDE = [("Event Period", 0.7, 0.2), ("Go", 0.86, 0.89)]
 
@@ -206,11 +208,22 @@ class TestEventChaos(unittest.TestCase):
         self.assertEqual(game.screen, "event map")
         self.assertFalse(any(abs(x - STORY[0]) < 0.03 and abs(y - STORY[1]) < 0.03 for _, (x, y) in game.taps))
 
+    def test_a_list_opened_on_a_lower_event_is_read_from_its_top(self):
+        # The list opens on the last event looked at, which can leave the Event Chaos above it.
+        screens = event_screens(1)
+        screens["home"] = (screens["home"][0], [(STAR, "event lower")])
+        screens["event lower"] = (screens["event lower"][0], screens["event lower"][1] + [(SCROLLED_DOWN, "event 0")])
+        game = game_on("home", screens=screens, kind=EVENT_CHAOS)
+        handled, give_up = run_handler(game)
+        self.assertTrue(handled)
+        give_up.assert_not_called()
+        self.assertEqual(game.screen, "event map")
+
     def test_no_event_chaos_stops_the_mode(self):
         game = game_on("home", screens=event_screens(None), kind=EVENT_CHAOS)
         handled, give_up = run_handler(game)
         self.assertTrue(handled)
-        self.assertEqual(game.drags, [("event 4", SWIPED_UP)])
+        self.assertEqual(game.drags, [("event 0", SCROLLED_DOWN), ("event 4", SWIPED_UP), ("event lower", SWIPED_UP)])
         self.assertIn("event lower", [screen for screen, _ in game.taps])
         give_up.assert_called_once()
         self.assertIn("No Event Chaos is running right now", give_up.call_args[0][1])

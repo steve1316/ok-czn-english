@@ -62,6 +62,9 @@ RIGHT_HALF = (0.5, 0.0, 1.0, 1.0)
 MOVE_TO = "Move to"
 MOVE_CORNER = (0.6, 0.8, 1.0, 1.0)
 SWIPE_UP = (0.12, 0.8, 0.12, 0.2)
+SWIPE_DOWN = (0.12, 0.2, 0.12, 0.8)
+# Swipes each way along the Event list. The PC client's list ran to three screens.
+MAX_PAGES = 5
 # How far under the hub's "Chaos" node its "Weekly Progress" line sits, down and across. Measured at 0.040 and 0.021.
 UNDER_CHAOS = (0.06, 0.05)
 # Seconds for an opened banner and for the event hub to draw.
@@ -161,6 +164,22 @@ def banners(task) -> list:
     return found
 
 
+def to_top(task) -> None:
+    """Swipe the Event list down until its banners stop changing, since it opens on the last event looked at.
+
+    Args:
+        task: The running task, on the Event list.
+    """
+    before = [folded(box.name) for box in banners(task)]
+    for _ in range(MAX_PAGES):
+        task.swipe_relative(*SWIPE_DOWN, duration=0.5, settle_time=0.3)
+        look(task)
+        after = [folded(box.name) for box in banners(task)]
+        if after == before:
+            return
+        before = after
+
+
 def event_chaos_shows(task):
     """Say whether the open banner is the Event Chaos.
 
@@ -204,15 +223,17 @@ def walk_event(task) -> None:
     """
     tap(task, STAR)
     wait_text(task, ("Event",), TITLE_BAR)
+    to_top(task)
     tried = set()
-    for swiped in (False, True):
-        if swiped:
+    for page in range(MAX_PAGES):
+        if page:
             task.swipe_relative(*SWIPE_UP, duration=0.5, settle_time=0.3)
             look(task)
         # The column stays put while the right half changes, so the boxes from this one look hold their places.
-        for banner in banners(task):
-            if folded(banner.name) in tried:
-                continue
+        fresh = [banner for banner in banners(task) if folded(banner.name) not in tried]
+        if page and not fresh:
+            break
+        for banner in fresh:
             tried.add(folded(banner.name))
             tap_box(task, banner)
             if seek(task, event_chaos_shows, BANNER_WAIT):
