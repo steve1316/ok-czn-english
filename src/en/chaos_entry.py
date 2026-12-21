@@ -23,7 +23,7 @@ from src.en.overrides import CHAOS_MAP
 from src.en.overrides import CHAOS_MAPS
 from src.en.overrides import CHAOS_TYPE
 from src.en.overrides import EVENT_CHAOS
-from src.en.overrides import REGULAR_CHAOS
+from src.en.overrides import ZERO_SYSTEM
 from src.en.quality import fold
 from src.en.screen import centre_of
 from src.en.screen import in_region
@@ -116,6 +116,22 @@ def walk_regular(task, name: str) -> None:
             wait_text(task, ENTER, ENTER_CORNER)
             return
     raise JobFailed(f"{name} is not in the Regular Chaos list")
+
+
+def walk_zero(task) -> None:
+    """Go from the home screen to the Zero System home, where upstream presses Codex and the hunt begins.
+
+    Args:
+        task: The running task, on the home screen.
+
+    Raises:
+        JobFailed: If the Chaos picker or the Zero System home never shows.
+    """
+    tap_box(task, wait_text(task, ("Chaos",), HOME_MENU))
+    # The setting's value is also the picker tile's caption and the title of the screen it opens.
+    tap_box(task, wait_text(task, (ZERO_SYSTEM,)))
+    wait_text(task, (ZERO_SYSTEM,), TITLE_BAR)
+    logger.info("opened Zero System from the Chaos picker")
 
 
 def banners(task) -> list:
@@ -271,14 +287,16 @@ def handle_chaos_entry(task) -> bool:
         # The looks left the raw English read in place, which the handlers below would compare their Chinese against.
         task.all_texts = chaos_read
         return False
-    kind = task.config.get(CHAOS_TYPE, REGULAR_CHAOS)
+    kind = task.config.get(CHAOS_TYPE, EVENT_CHAOS)
     try:
         if kind == EVENT_CHAOS:
             walk_event(task)
+        elif kind == ZERO_SYSTEM:
+            walk_zero(task)
         else:
             walk_regular(task, task.config.get(CHAOS_MAP, CHAOS_MAPS[0]))
     except JobFailed as reason:
-        give_up(task, f"Could not reach {kind} Chaos: {reason}")
+        give_up(task, f"Could not reach {kind if kind == ZERO_SYSTEM else kind + ' Chaos'}: {reason}")
     return True
 
 

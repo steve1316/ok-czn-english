@@ -261,8 +261,8 @@ class TestChaosEntry(unittest.TestCase):
         keys = list(chaos.default_config)
         language = keys.index("游戏语言")
         self.assertEqual([overrides.CHAOS_TYPE, overrides.CHAOS_MAP], keys[language + 1:language + 3])
-        self.assertEqual(overrides.REGULAR_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
-        self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS], chaos.config_type[overrides.CHAOS_TYPE]["options"])
+        self.assertEqual(overrides.EVENT_CHAOS, chaos.default_config[overrides.CHAOS_TYPE])
+        self.assertEqual([overrides.REGULAR_CHAOS, overrides.EVENT_CHAOS, overrides.ZERO_SYSTEM], chaos.config_type[overrides.CHAOS_TYPE]["options"])
         self.assertEqual(overrides.CHAOS_MAPS[0], chaos.default_config[overrides.CHAOS_MAP])
         self.assertEqual(list(overrides.CHAOS_MAPS), chaos.config_type[overrides.CHAOS_MAP]["options"])
         sortie = reshaped({"卡牌奖励优先级": [], "游戏语言": "简体中文"}).default_config
@@ -270,6 +270,14 @@ class TestChaosEntry(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertIn(key, chaos.config_description)
                 self.assertNotIn(key, sortie)
+
+    def test_each_chaos_type_leaves_only_its_own_rows_active(self):
+        codex = (zero_system.CODEX, zero_system.CODEX_SEASON, zero_system.CODEX_MERGE, zero_system.MAX_MERGES)
+        active = {overrides.REGULAR_CHAOS: {overrides.CHAOS_MAP}, overrides.EVENT_CHAOS: set(), overrides.ZERO_SYSTEM: set(codex)}
+        for kind, rows in active.items():
+            with self.subTest(kind=kind):
+                live = {key for key in (overrides.CHAOS_MAP, *codex) if not row_hints.RULES[key].idle(kind)}
+                self.assertEqual(rows, live)
 
     def test_the_labels_and_options_reach_the_ui_through_the_catalog(self):
         catalog = polib.pofile(str(REPO_ROOT / "i18n" / "zh_CN" / "LC_MESSAGES" / "ok.po"))
@@ -417,11 +425,14 @@ class TestSeasonSections(unittest.TestCase):
         self.assertEqual(set(), set(laid_out) - shown)
 
     def test_every_rule_greys_a_row_under_its_controller(self):
-        # A rule whose controller is in another section, or below it, greys a row for a reason the user cannot see.
+        # A rule whose controller is in another section, or below it, greys a row for a reason the user cannot see. The top rows are
+        # never folded and sit above every section, so one of them may govern a folded row.
         lists = [sections.TOP, *(keys for _, keys in sections.SECTIONS)]
         for key, rule in row_hints.RULES.items():
             with self.subTest(key=key):
                 (keys,) = [keys for keys in lists if key in keys]
+                if rule.controller in sections.TOP and keys is not sections.TOP:
+                    continue
                 self.assertLess(keys.index(rule.controller), keys.index(key))
 
     def test_the_titles_reach_the_ui_through_the_catalog(self):

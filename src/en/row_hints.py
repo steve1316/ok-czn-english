@@ -7,6 +7,7 @@ drop-down's, moved to its first choice once the choices no longer hold it.
 
 import operator
 from dataclasses import dataclass
+from functools import partial
 from typing import Callable, Optional
 
 from PySide6.QtCore import QPoint, QSignalBlocker, Qt, QTimer
@@ -20,12 +21,12 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import theme
 
 from src.en.etched_memory import ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
-from src.en.overrides import CAFE_ORDER, DIFFICULTY, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, SLOTS, TOOLTIPS, TRAINING
+from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, REGULAR_CHAOS, SLOTS, TOOLTIPS, TRAINING, ZERO_SYSTEM
 from src.en.refills import refill_warning
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE
 from src.en.rest import SHOP_SETTING
 from src.en.shop import BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS
-from src.en.zero_system import CODEX, CODEX_SEASON, seasons_for
+from src.en.zero_system import CODEX, CODEX_MERGE, CODEX_SEASON, MAX_MERGES, seasons_for
 
 # The line shown under the Floor 1 Epiphany row while it cannot run. `{}` is the controlling row's label.
 NEEDS_AN_ENTRY = "Needs an entry in {}."
@@ -99,6 +100,9 @@ RULES = {
     **{runs: Rule(stage, unpicked) for stage, runs in SLOTS},
     DIFFICULTY: Rule(TRAINING, operator.not_),
     REFILLS: Rule(TRAINING, operator.not_),
+    # The map row is read only by Regular Chaos and the Codex rows only by Zero System, so Event Chaos greys them all.
+    CHAOS_MAP: Rule(CHAOS_TYPE, partial(operator.ne, REGULAR_CHAOS)),
+    **{key: Rule(CHAOS_TYPE, partial(operator.ne, ZERO_SYSTEM)) for key in (CODEX, CODEX_SEASON, CODEX_MERGE, MAX_MERGES)},
 }
 
 

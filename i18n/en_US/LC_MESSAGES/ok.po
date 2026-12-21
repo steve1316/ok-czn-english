@@ -464,6 +464,9 @@ msgstr "Modifier Blacklist"
 msgid "Zero System"
 msgstr "Zero System"
 
+msgid "Chaos and Zero System"
+msgstr "Chaos and Zero System"
+
 msgid "Codex"
 msgstr "Codex"
 
