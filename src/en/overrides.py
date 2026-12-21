@@ -146,7 +146,7 @@ DESCRIPTIONS = {
     "获得卡牌优先级": "Preferred cards when the run offers a card to obtain.",
     PLAYS_ITS_OWN_CARDS: "Order to play cards in battle. Needs shortcut key display turned on in the game's"
                          " settings.",
-    CHAOS_TYPE: f"Where a run started on the home screen goes. {ZERO_SYSTEM} hunts a Codex. A run started on a map screen plays that map.",
+    CHAOS_TYPE: "Where a run started on the home screen goes. Zero System hunts a Codex. A run started on a map screen plays that map.",
     CHAOS_MAP: "The map Regular Chaos enters.",
     DESIRE_FACTION: "Which Desire faction to build towards. Every Desire card and event option pushes this one higher.",
     SMART_CARD_PLAY: "Choose battle cards by cost, type and effect text instead of pressing every hotkey in turn.",

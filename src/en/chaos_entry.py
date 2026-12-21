@@ -41,8 +41,6 @@ HOME_WAIT = 3
 # How long a frame stays textless before it is taken for the home screensaver. A loading screen fills in well inside this.
 BLANK_WAIT = 5
 MANIFESTATION = "Chaos Manifestation"
-# The Chaos picker's other tile, and the title of the screen it opens.
-ZERO_TILE = "Zero System"
 # A swipe across the map list. Left shows the maps further right.
 SWIPE_LEFT = (0.8, 0.55, 0.2, 0.55)
 SWIPE_RIGHT = (0.2, 0.55, 0.8, 0.55)
@@ -130,8 +128,9 @@ def walk_zero(task) -> None:
         JobFailed: If the Chaos picker or the Zero System home never shows.
     """
     tap_box(task, wait_text(task, ("Chaos",), HOME_MENU))
-    tap_box(task, wait_text(task, (ZERO_TILE,)))
-    wait_text(task, (ZERO_TILE,), TITLE_BAR)
+    # The setting's value is also the picker tile's caption and the title of the screen it opens.
+    tap_box(task, wait_text(task, (ZERO_SYSTEM,)))
+    wait_text(task, (ZERO_SYSTEM,), TITLE_BAR)
     logger.info("opened Zero System from the Chaos picker")
 
 
@@ -297,7 +296,7 @@ def handle_chaos_entry(task) -> bool:
         else:
             walk_regular(task, task.config.get(CHAOS_MAP, CHAOS_MAPS[0]))
     except JobFailed as reason:
-        give_up(task, f"Could not reach {kind if kind == ZERO_SYSTEM else f'{kind} Chaos'}: {reason}")
+        give_up(task, f"Could not reach {kind if kind == ZERO_SYSTEM else kind + ' Chaos'}: {reason}")
     return True
 
 
