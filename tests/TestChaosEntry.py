@@ -1,5 +1,5 @@
-"""Check that a Chaos run started on the home screen walks to the picked Regular Chaos map or this week's Event Chaos, and that one started
-anywhere else is left alone. Also that Chaos and Sortie go home when they stop themselves.
+"""Check that a Chaos run started on the home screen walks to the picked Regular Chaos map, this week's Event Chaos or Zero System, and that one
+started anywhere else is left alone. Also that Chaos and Sortie go home when they stop themselves.
 
 The screens are the lines read off the emulator at the places they sat, with the map list in the two positions a swipe moves it between.
 """
@@ -28,12 +28,14 @@ from src.en.overrides import CHAOS_MAPS  # noqa: E402
 from src.en.overrides import CHAOS_TYPE  # noqa: E402
 from src.en.overrides import EVENT_CHAOS  # noqa: E402
 from src.en.overrides import REGULAR_CHAOS  # noqa: E402
+from src.en.overrides import ZERO_SYSTEM  # noqa: E402
 from tests.fakes import FakeBox  # noqa: E402
 from tests.fakes import FakeGame  # noqa: E402
 from tests.fakes import HOME  # noqa: E402
 
 CHAOS_BUTTON = (0.891, 0.442)
 MANIFESTATION = (0.245, 0.80)
+ZERO_TILE = (0.711, 0.803)
 # Where a swipe left and a swipe right end, which is how the fake game tells them apart.
 SWIPED_LEFT = (0.2, 0.55)
 SWIPED_RIGHT = (0.8, 0.55)
@@ -43,7 +45,8 @@ FIRST_VIEW = [("Twin Star's Shadow", 0.563, 0.306), ("Swamp of", 0.944, 0.306), 
 RIGHT_VIEW = [("Twin Star's", 0.26, 0.306), ("Swamp of Judgment", 0.62, 0.306), ("City of Mist", 0.39, 0.676), ("The Foretold Ruin", 0.82, 0.676)]
 SCREENS = {
     "home": (HOME[0] + [("Simulation", 0.875, 0.354), ("Chaos", *CHAOS_BUTTON)], [(CHAOS_BUTTON, "picker")]),
-    "picker": ([("Chaos", 0.125, 0.046), ("Chaos Manifestation", *MANIFESTATION), ("Zero System", 0.711, 0.803)], [(MANIFESTATION, "maps")]),
+    "picker": ([("Chaos", 0.125, 0.046), ("Chaos Manifestation", *MANIFESTATION), ("Zero System", *ZERO_TILE)], [(MANIFESTATION, "maps"), (ZERO_TILE, "zero")]),
+    "zero": ([("Zero System", 0.120, 0.046), ("Codex", 0.812, 0.469)], []),
     "maps": (FIRST_VIEW, [((0.318, 0.676), "The Blue Pot"), (SWIPED_LEFT, "maps right")]),
     "maps right": (RIGHT_VIEW, [((0.82, 0.676), "The Foretold Ruin"), (SWIPED_RIGHT, "maps")]),
     "The Blue Pot": MAP_SCREEN,
@@ -270,6 +273,24 @@ class TestEventChaos(unittest.TestCase):
         self.assertIn("event lower", [screen for screen, _ in game.taps])
         give_up.assert_called_once()
         self.assertIn("No Event Chaos is running right now", give_up.call_args[0][1])
+
+
+class TestZeroSystem(unittest.TestCase):
+
+    def test_a_run_started_at_home_reaches_the_zero_system_home(self):
+        game = game_on("home", kind=ZERO_SYSTEM)
+        handled, give_up = run_handler(game)
+        self.assertTrue(handled)
+        give_up.assert_not_called()
+        self.assertEqual(game.screen, "zero")
+
+    def test_a_zero_system_never_shown_stops_the_mode(self):
+        screens = {**SCREENS, "picker": (SCREENS["picker"][0], [(MANIFESTATION, "maps")])}
+        game = game_on("home", screens=screens, kind=ZERO_SYSTEM)
+        handled, give_up = run_handler(game)
+        self.assertTrue(handled)
+        give_up.assert_called_once()
+        self.assertIn("Could not reach Zero System:", give_up.call_args[0][1])
 
 
 class TestEndHome(unittest.TestCase):
