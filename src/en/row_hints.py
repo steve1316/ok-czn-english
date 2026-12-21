@@ -7,6 +7,7 @@ drop-down's, moved to its first choice once the choices no longer hold it.
 
 import operator
 from dataclasses import dataclass
+from functools import partial
 from typing import Callable, Optional
 
 from PySide6.QtCore import QPoint, QSignalBlocker, Qt, QTimer
@@ -20,7 +21,7 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import theme
 
 from src.en.etched_memory import ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
-from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EVENT_CHAOS, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, SLOTS, TOOLTIPS, TRAINING
+from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, REGULAR_CHAOS, SLOTS, TOOLTIPS, TRAINING, ZERO_SYSTEM
 from src.en.refills import refill_warning
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE
 from src.en.rest import SHOP_SETTING
@@ -61,18 +62,6 @@ def unpicked(value):
     return value == OFF
 
 
-def event_chaos(value):
-    """Say whether Chaos is set to play this week's Event Chaos, which has no map to pick and no Codex to hunt.
-
-    Args:
-        value: The `CHAOS_TYPE` row's saved value.
-
-    Returns:
-        True for Event Chaos.
-    """
-    return value == EVENT_CHAOS
-
-
 @dataclass(frozen=True)
 class Rule:
     """When one row idles another."""
@@ -111,7 +100,9 @@ RULES = {
     **{runs: Rule(stage, unpicked) for stage, runs in SLOTS},
     DIFFICULTY: Rule(TRAINING, operator.not_),
     REFILLS: Rule(TRAINING, operator.not_),
-    **{key: Rule(CHAOS_TYPE, event_chaos) for key in (CHAOS_MAP, CODEX, CODEX_SEASON, CODEX_MERGE, MAX_MERGES)},
+    # The map row is read only by Regular Chaos and the Codex rows only by Zero System, so Event Chaos greys them all.
+    CHAOS_MAP: Rule(CHAOS_TYPE, partial(operator.ne, REGULAR_CHAOS)),
+    **{key: Rule(CHAOS_TYPE, partial(operator.ne, ZERO_SYSTEM)) for key in (CODEX, CODEX_SEASON, CODEX_MERGE, MAX_MERGES)},
 }
 
 

@@ -271,6 +271,14 @@ class TestChaosEntry(unittest.TestCase):
                 self.assertIn(key, chaos.config_description)
                 self.assertNotIn(key, sortie)
 
+    def test_each_chaos_type_leaves_only_its_own_rows_active(self):
+        codex = (zero_system.CODEX, zero_system.CODEX_SEASON, zero_system.CODEX_MERGE, zero_system.MAX_MERGES)
+        active = {overrides.REGULAR_CHAOS: {overrides.CHAOS_MAP}, overrides.EVENT_CHAOS: set(), overrides.ZERO_SYSTEM: set(codex)}
+        for kind, rows in active.items():
+            with self.subTest(kind=kind):
+                live = {key for key in (overrides.CHAOS_MAP, *codex) if not row_hints.RULES[key].idle(kind)}
+                self.assertEqual(rows, live)
+
     def test_the_labels_and_options_reach_the_ui_through_the_catalog(self):
         catalog = polib.pofile(str(REPO_ROOT / "i18n" / "zh_CN" / "LC_MESSAGES" / "ok.po"))
         msgids = {entry.msgid for entry in catalog}
