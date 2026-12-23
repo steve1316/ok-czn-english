@@ -267,7 +267,9 @@ class TestDelegate(unittest.TestCase):
 
     def test_delegate_is_tapped_only_while_marked_free(self):
         button = FakeBox("Delegate", 0.755, 0.915)
-        for why, boxes, tapped in (("free", [button, FakeBox("Free", 0.650, 0.915)], True), ("no tag", [button], False)):
+        free = FakeBox("Free", 0.650, 0.915)
+        # The game refuses Delegate on a Chaos never cleared, whose loot still carries a First tag.
+        for why, boxes, tapped in (("free", [button, free], True), ("no tag", [button], False), ("never cleared", [button, free, FakeBox("First", 0.73, 0.53)], False)):
             with self.subTest(why):
                 task = self.task(*boxes)
                 self.assertEqual(tapped, delegate.handle_delegate(task))
