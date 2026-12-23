@@ -17,7 +17,7 @@ from ok.util.config import Config  # noqa: E402
 
 from src import config as src_config  # noqa: E402
 from src.config import config  # noqa: E402
-from src.en import android, devices, game_language, kept_forms, monitors, shell, shutdown, task_list, update_notes  # noqa: E402
+from src.en import android, devices, game_language, kept_forms, monitors, shell, shutdown, tap_spread, task_list, update_notes  # noqa: E402
 from src.en.framework import import_ui  # noqa: E402
 from tests.fakes import EchoApp  # noqa: E402
 
@@ -563,6 +563,22 @@ class TestEmulatorConnect(unittest.TestCase):
                 used = []
                 devices.dropping_a_pc_capture(lambda m, notify: used.append(m.config["capture"]))(manager)
                 self.assertEqual([expected], used)
+
+
+class TestTapSpread(unittest.TestCase):
+    """The framework's own variance rounds away, so without the patch every tap on a button lands on one pixel."""
+
+    def test_taps_spread_but_stay_near_the_middle_of_the_button(self):
+        from ok import og
+        from ok.feature.Box import Box
+
+        # Restored afterwards, as other tests in this process expect exact points.
+        with mock.patch.object(Box, "relative_with_variance", tap_spread.spreading_in_box(Box.relative_with_variance)), \
+                mock.patch.object(og, "executor", object(), create=True):
+            points = {Box(100, 200, 200, 40).relative_with_variance() for _ in range(500)}
+        self.assertGreater(len(points), 50)
+        for x, y in points:
+            self.assertTrue(130 <= x <= 270 and 206 <= y <= 234, (x, y))
 
 
 class TestMonitorLeftOfTheMain(unittest.TestCase):
