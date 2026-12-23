@@ -333,6 +333,9 @@ msgstr "商店购买卡牌"
 msgid "Meditate on Pinned Cards"
 msgstr "冥想重构钉选卡牌"
 
+msgid "Reroll Meditation Epiphanies"
+msgstr "重掷冥想闪光"
+
 msgid "Take Monster Card Rewards"
 msgstr "领取怪物卡奖励"
 

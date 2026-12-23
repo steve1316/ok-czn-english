@@ -16,6 +16,7 @@ from src.en.framework import import_ui
 from src.en.game_language import GAME_LANGUAGES, MODE_KEY
 from src.en.heal import PAY_CREDITS
 from src.en.reobserve import DEFAULT_BLACKLIST, MODIFIER_BLACKLIST, MODIFIERS, REOBSERVE
+from src.en.epiphany import REROLL
 from src.en.meditation import MAX_STRESS, MEDITATE, MIN_HP_PERCENT
 from src.en.rest import SHOP_SETTING
 from src.en.shop import BUY_CARDS, OLD_BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS, TAKE_NEW_CARDS
@@ -192,6 +193,7 @@ DESCRIPTIONS = {
     TAKE_NEW_CARDS: "Take any card marked with the orange \"N\" from a card reward first, to complete the collection.",
     EXTRACT_SPARE: "Extract equipment for Credits instead of equipping it, except Mythics. Pick Unlisted to still equip the pieces in your Equipment Slot lists.",
     MEDITATE: "At a Safe Zone, pay for Meditation to re-roll the Epiphany on a card your build preset pinned.",
+    REROLL: "When Meditation offers no Epiphany you want, refresh the offers for free or once for 100 Credits.",
     "只打第一层": "Leave after the first floor instead of running the whole map.",
     GARDEN_CAFE: "Order the free daily drink at Ark City's Garden Cafe.",
     CAFE_ORDER: "For Here restores Aether right away, To Go gives a bottle to use later.",
@@ -314,9 +316,9 @@ def reshape(task):
         task.default_config[SMART_CARD_PLAY] = True
 
     # Both Chaos and Sortie declare the shop switch. Buying cards narrows it, and Meditation is the Safe Zone's other paid choice,
-    # so both sit right under it.
+    # so they sit right under it with its reroll.
     if SHOP_SETTING in task.default_config:
-        added = {BUY_CARDS: True, MEDITATE: True}
+        added = {BUY_CARDS: True, MEDITATE: True, REROLL: True}
         rows = [(key, value) for key, value in task.default_config.items() if key not in added]
         under = [key for key, _ in rows].index(SHOP_SETTING) + 1
         task.default_config.clear()

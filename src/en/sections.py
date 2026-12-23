@@ -17,6 +17,7 @@ from ok.ui.qt.kit.labels import Label
 from src.en import row_hints
 from src.en.framework import import_ui
 from src.en.etched_memory import ENTER_MEMORY_END, ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
+from src.en.epiphany import REROLL
 from src.en.meditation import MEDITATE
 from src.en.overrides import (CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DESIRE_FACTION, DIFFICULTY, DRAFTED_COMBATANT, EXCURSIONS, EXTRACT_SPARE,
                               FARMED_COMBATANT, GARDEN_CAFE, HARDCORE, OBJECTIVE_REWARDS, POLICY_OFFICE, REFILLS, RISK_PICKS, SLOTS, SMART_CARD_PLAY,
@@ -44,7 +45,7 @@ SECTIONS = [
     ("Cards", ["获得卡牌优先级", "卡牌奖励优先级", TAKE_NEW_CARDS, TAKE_MONSTER_REWARDS, "移除卡牌列表", "复制卡牌列表", "闪光卡牌列表", "闪光优先级", "首层刷特定闪光",
                "生命值大于多少优先闪光(百分比)"]),
     ("Equipment", [EXTRACT_SPARE, "装备1号位优先级", "装备2号位优先级", "装备3号位优先级"]),
-    ("Safe Zone", [SHOP_SETTING, BUY_CARDS, PAID_THRESHOLD, MEDITATE, "治疗崩溃"]),
+    ("Safe Zone", [SHOP_SETTING, BUY_CARDS, PAID_THRESHOLD, MEDITATE, REROLL, "治疗崩溃"]),
     ("Saves", ["保留大于多少TB的存档"]),
     ("Season 3 - Persona", ["指定面具卡牌", "面具卡牌刻印"]),
     ("Season 4 - Desire", [DESIRE_FACTION]),

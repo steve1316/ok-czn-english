@@ -1,7 +1,7 @@
 """Choose the card an Epiphany goes on in Sortie, and the variant it takes in either mode.
 
 Upstream sparks only the cards on the user's Epiphany list and presses Skip when none is offered, which Sortie's empty default does at every
-Epiphany. Its variant pick knows nothing of Divine Epiphanies or the build preset's pins, and with no listed variant offered it picks at random.
+Epiphany. Its variant pick knows nothing of Divine Epiphanies, the build preset's pins or Meditation's reroll, and picks at random off the list.
 It also reads the variants while they deal in, so it picks from a partial offer or, finding none yet, leaves the screen to Skip.
 """
 
@@ -14,7 +14,8 @@ from ok import Logger
 from src.en import cards, piles
 from src.en.game_text import DESCRIPTIONS, DIVINE_EPIPHANIES
 from src.en.handlers import StandIn, loaded, register, standing_in, wrap
-from src.en.screen import text_in_region
+from src.en.screen import frame_of, patch_of, text_in_region
+from src.en.shop import current_credit
 
 logger = Logger.get_logger(__name__)
 
@@ -40,6 +41,17 @@ MAX_DEAL_SECONDS = 8.0
 NEW_SCREEN_SECONDS = 3.0
 # The task attribute holding the `Offer` being waited on.
 DEALING = "_epiphany_offer_dealing"
+# The switch, added fork-side under Meditation's own. Off, the first offer is final.
+REROLL = "Reroll Meditation Epiphanies"
+# Meditation's reroll button left of Skip, and the part of it its price is written in. It reads Free, or 100 Credits once per Meditation.
+REROLL_REGION, PRICE_REGION = (0.83, 0.90, 0.935, 0.96), (0.878, 0.915, 0.912, 0.945)
+FREE, REROLL_PRICE = "免费", "100"
+# A lit price is near white over 0.15 of that part. A used or unaffordable one is dimmed and has none.
+LIT_VALUE, LIT_SHARE = 200, 0.05
+# How long a paid reroll counts as this Meditation's one, and how long the new offers get to replace the old.
+PAID_SECONDS, REROLL_SETTLE_SECONDS = 60.0, 2.0
+# The task attribute holding when the last paid reroll went out.
+PAID_AT = "_epiphany_reroll_paid_at"
 # Names each change in the shared record of what a function already carries.
 TAG = "own Epiphany choice"
 VARIANT_TAG = "Epiphany variant choice"
@@ -188,6 +200,49 @@ def divine(card, god):
     return any(line in DIVINE_EPIPHANIES[god] for line in piles.divine_lines(text, piles.closest_version(name, text)))
 
 
+def listed(task, utils, offered):
+    """Say whether the user's Epiphany list names a variant on offer, matched the way upstream does.
+
+    Args:
+        task: The running task, whose config holds the list.
+        utils: Upstream's `utils` module, for its list reader and matcher.
+        offered: The card dicts from `recognize_cards`.
+
+    Returns:
+        True when one is on the list.
+    """
+    wanted = [re.sub(r"\s+", "", keyword) for keyword in utils._get_card_list(task, "闪光优先级") if isinstance(keyword, str)]
+    return any(utils.is_subsequence(keyword, f"{card['name']}：:{card.get('description') or ''}") for keyword in wanted if keyword for card in offered)
+
+
+def reroll(task, utils):
+    """Swap the offers of a Meditation nobody asked for, for free where the game allows it and otherwise once for Credits.
+
+    Args:
+        task: The running task, on an Epiphany screen with none of its variants wanted.
+        utils: Upstream's `utils` module, for its settings reader.
+
+    Returns:
+        True when the reroll was pressed. False on an Epiphany outside Meditation, which has no such button.
+    """
+    if not utils._get_config_value(task, REROLL, True):
+        return False
+    button = text_in_region(task, FREE, REROLL_REGION)
+    if button is None:
+        button, price = text_in_region(task, REROLL_PRICE, REROLL_REGION), patch_of(frame_of(task), PRICE_REGION)
+        if button is None or price is None or (price.min(axis=2) >= LIT_VALUE).mean() < LIT_SHARE:
+            return False
+        # Credits that were not read come back as 0, so they are never spent blind.
+        if time.monotonic() - (getattr(task, PAID_AT, None) or float("-inf")) < PAID_SECONDS or current_credit(task) < int(REROLL_PRICE):
+            return False
+        setattr(task, PAID_AT, time.monotonic())
+    logger.info(f"no Epiphany variant on offer is wanted, so they are rerolled for {'free' if FREE in button.name else REROLL_PRICE + ' Credits'}")
+    task.click_box(button)
+    task.sleep(REROLL_SETTLE_SECONDS)
+    setattr(task, DEALING, None)
+    return True
+
+
 class FirstBest(StandIn):
     """Stands in for `random` so upstream's random variant pick takes the one giving the most AP, the first offered on a tie."""
 
@@ -210,7 +265,7 @@ class FirstBest(StandIn):
 
 
 def choosing_variant(handler, utils):
-    """Wrap `handle_view_original` so a Divine Epiphany is taken first, then a pinned variant, then the user's list, then the most AP.
+    """Wrap `handle_view_original` so a Divine Epiphany is taken first, then a pinned variant, then the user's list, then a reroll or the most AP.
 
     A Divine or pinned winner is the only card upstream is shown, which puts it ahead of the user's list. Otherwise every card is, and
     upstream's own list match stands, with `FirstBest` in place of its random fallback. The frame is claimed without a tap until `dealt`
@@ -241,6 +296,9 @@ def choosing_variant(handler, utils):
                     card = max(ahead, key=ap_gain)
                     logger.info(f"Epiphany variant is {reason}, so it goes: {card.get('description')}")
                     return [card]
+            if offered and not listed(task, utils, offered) and reroll(task, utils):
+                dealing = True
+                return []
             return offered
 
         # Named after the handler, since upstream logs its caller's name with every tap.

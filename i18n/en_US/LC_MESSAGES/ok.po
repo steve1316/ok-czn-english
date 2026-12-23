@@ -356,6 +356,9 @@ msgstr "Buy Shop Cards"
 msgid "Meditate on Pinned Cards"
 msgstr "Meditate on Pinned Cards"
 
+msgid "Reroll Meditation Epiphanies"
+msgstr "Reroll Meditation Epiphanies"
+
 msgid "Take Monster Card Rewards"
 msgstr "Take Monster Card Rewards"
 
