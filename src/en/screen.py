@@ -90,6 +90,20 @@ def in_region(box, region, width, height):
     return left <= center_x <= right and top <= center_y <= bottom
 
 
+def shifted(region, across):
+    """Move a region sideways, for a row of tiles or cards that look the same.
+
+    Args:
+        region: A `(left, top, right, bottom)` tuple in screen fractions.
+        across: How far right to move it, as a share of the screen's width.
+
+    Returns:
+        The moved region.
+    """
+    left, top, right, bottom = region
+    return left + across, top, right + across, bottom
+
+
 def text_in_region(task, needle, region):
     """Find the first OCR box in a region whose text contains a caption.
 
