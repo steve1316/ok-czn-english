@@ -278,7 +278,9 @@ class TestOfferedInteraction(unittest.TestCase):
 
     def test_the_count_is_read_off_the_screen(self):
         # The last is how a live run read the "1", which skipped the safe zone.
-        for caption, expected in ((self.OFFERED, 1), (self.SPENT, 0), (None, None), ("Available Safe Zone Interactions:'", 1)):
+        for caption, expected in ((self.OFFERED, 1), (self.SPENT, 0), (None, None), ("Available Safe Zone Interactions:'", 1),
+                                  ("Select 1 feature(s) to use at the Dispatch Support Station.", 1),
+                                  ("Select 0 feature(s) to use at the Dispatch Support Station.", 0)):
             with self.subTest(caption=caption):
                 self.assertEqual(expected, rest.interactions_left(self.task_seeing(caption)))
 
