@@ -10,7 +10,11 @@ import numpy as np
 
 from ok import Logger
 
+from src.en import cards as deck
+from src.en import piles
 from src.en.desire import SKIP
+from src.en.epiphany import sparked
+from src.en.game_text import DESCRIPTIONS, EPIPHANIES
 from src.en.handlers import insert_before, loaded, register, standing_in, wrap
 from src.en.reobserve import number_in
 from src.en.rest import interactions_left
@@ -39,9 +43,10 @@ TRACK_LOW = np.array((0, 0, 60), dtype=np.uint8)
 TRACK_HIGH = np.array((180, 40, 100), dtype=np.uint8)
 # How much of a slot's strip the fill and track together have to cover to count as a bar. A real bar covers ~0.85 of it.
 MIN_BAR_SHARE = 0.4
-# The popup Meditation opens, its caption, and its buttons as `ocr.po` rewrites them.
-POPUP = "reconstruct the Epiphany"
-POPUP_REGION = (0.05, 0.38, 0.95, 0.50)
+# The popup Meditation opens, a phrase from its text before and since Season 6, and its buttons as `ocr.po` rewrites them. The newer phrase
+# is on the popup's second line, because `ocr_text` rewrites the first to the caption events share. Its wording is from the game's text files.
+POPUPS = ("reconstruct the Epiphany", "not yet sparked an Epiphany")
+POPUP_REGION = (0.05, 0.38, 0.95, 0.60)
 CONFIRM, CANCEL = "确认", "取消"
 POPUP_BUTTONS = (0.15, 0.6, 0.85, 0.75)
 # The card screen that follows, captioned "Select 1 card to spark an Epiphany again.". `ocr_text` rewrites the whole caption to `PICK`
@@ -53,6 +58,9 @@ PICK_CAPTION = (0.08, 0.0, 0.65, 0.09)
 # reads Cancel after a Safe Zone's Meditation and Skip when a battle reward opens the same screen.
 PICK_CANCEL = (0.62, 0.88, 0.81, 0.98)
 EPIPHANY_AGAIN = "重新闪光"
+# The same button in Season 6, "Apply Epiphany" on screen, whether or not the card has an Epiphany yet. The caption is then the ordinary
+# "Choose 1 card to obtain Epiphany.", which an event's pick shares, but an event's button reads Select, so either button marks Meditation.
+APPLY_EPIPHANY = "赋予闪光"
 EPIPHANY_AGAIN_POINT = (0.945, 0.918)
 # Upstream's card page scroll, as `select_card` uses it: the scrollbar it measures, the point that turns white at the bottom, and where it
 # scrolls. A share of white below `SINGLE_PAGE` means there is no scrollbar, so the one page is everything.
@@ -66,6 +74,8 @@ HOLD_SECONDS = 60
 # Task attributes: the visit's decision as a `(meditating, stamp)` pair, and how far the card page was scrolled.
 DECISION = "_en_meditation"
 SCROLLS = "_en_meditation_scrolls"
+# Whether a pinned card that already has an Epiphany was passed on the way down, and whether the page is being gone back over for it.
+PASSED, SETTLING = "_en_meditation_passed", "_en_meditation_settling"
 # Tag for this change in `wrap`'s record.
 UPSTREAM_TAG = "meditation left to the fork"
 # The handlers each new one runs ahead of. Every mode list holds them.
@@ -167,7 +177,8 @@ def safe_zone_handler(utils):
         icon = task.find_one(feature_name=MEDITATE_ICON, box=task.box_of_screen(*MEDITATE_ICON_REGION))
         task.log_info("party is healthy and calm, so meditating to re-roll a pinned card's Epiphany")
         decide(task, True)
-        setattr(task, SCROLLS, 0)
+        for attribute, start in ((SCROLLS, 0), (PASSED, False), (SETTLING, False)):
+            setattr(task, attribute, start)
         task.click_box(icon or label)
         task.sleep(1)
         return True
@@ -186,7 +197,7 @@ def handle_meditation_popup(task):
     Returns:
         True when this frame was claimed.
     """
-    if text_in_region(task, POPUP, POPUP_REGION) is None:
+    if all(text_in_region(task, caption, POPUP_REGION) is None for caption in POPUPS):
         return False
     go = decision(task) is True
     button = text_in_region(task, CONFIRM if go else CANCEL, POPUP_BUTTONS)
@@ -198,8 +209,25 @@ def handle_meditation_popup(task):
     return True
 
 
+def has_divine(name):
+    """Say whether the last deck read found a copy of a card carrying a Divine Epiphany, which is never meditated away.
+
+    Args:
+        name: A card name as the card screen read it.
+
+    Returns:
+        True when any copy ends in a god's line that is not part of the card's own wording.
+    """
+    name = deck.canonical(name)
+    plain = {DESCRIPTIONS.get(name), *EPIPHANIES.get(name, ())}
+    # `piles.version_of` puts the god's line last.
+    return any(text not in plain and text.splitlines()[-1:] and text.splitlines()[-1] in piles.GOD_LINES for text in deck.COPIES.get(name, ()))
+
+
 def pick_handler(utils):
-    """Build the handler for the card screen, which takes the first pinned card and otherwise backs out with Cancel or Skip.
+    """Build the handler for the card screen, which takes a pinned card with no Epiphany, then any other pinned one.
+
+    With neither it backs out with Cancel or Skip.
 
     Args:
         utils: Upstream's `utils` module.
@@ -208,25 +236,36 @@ def pick_handler(utils):
         The handler.
     """
     def handle_meditation_pick(task):
-        if all(text_in_region(task, caption, PICK_CAPTION) is None for caption in (PICK, PICK_TAIL)):
+        button = utils.find_box_at_point(task, *EPIPHANY_AGAIN_POINT)
+        meditating = button is not None and any(name in button.name for name in (EPIPHANY_AGAIN, APPLY_EPIPHANY))
+        if not meditating and all(text_in_region(task, caption, PICK_CAPTION) is None for caption in (PICK, PICK_TAIL)):
             return False
-        again = utils.find_box_at_point(task, *EPIPHANY_AGAIN_POINT)
-        if again is not None and EPIPHANY_AGAIN in again.name and utils.is_button_active(task, again):
+        if meditating and utils.is_button_active(task, button):
             # A card is already chosen. Upstream's handler presses the button.
             return False
         cards = utils.recognize_cards_in_deck(task, page="meditation")
-        pinned = [card for card in cards if card.get("pinned")]
-        if pinned:
+        settling = getattr(task, SETTLING, False)
+        pinned = sorted((card for card in cards if card.get("pinned") and not has_divine(card["name"])), key=lambda card: sparked(card["name"]))
+        if pinned and (settling or not sparked(pinned[0]["name"])):
             card = pinned[0]
             task.log_info(f"{card['name']} is pinned, so its Epiphany is re-rolled")
             utils._move_and_click(task, card["x"], card["y"])
             return True
+        if pinned:
+            setattr(task, PASSED, True)
         scrolls = getattr(task, SCROLLS, 0)
-        more = (scrolls < MAX_SCROLLS and utils.region_white_ratio(task, SCROLLBAR) >= SINGLE_PAGE
+        more = (not settling and scrolls < MAX_SCROLLS and utils.region_white_ratio(task, SCROLLBAR) >= SINGLE_PAGE
                 and not utils._point_is_white(task, *BOTTOM_POINT, "meditation"))
         if more:
             setattr(task, SCROLLS, scrolls + 1)
             utils._scroll_card_page(task, *SCROLL_POINT, -3, "meditation")
+            return True
+        if getattr(task, PASSED, False) and (not settling or scrolls > 0):
+            # Every pinned card has an Epiphany, so the nearest one back up the page goes.
+            setattr(task, SETTLING, True)
+            if not pinned:
+                setattr(task, SCROLLS, scrolls - 1)
+                utils._scroll_card_page(task, *SCROLL_POINT, 3, "meditation")
             return True
         way_out = text_in_region(task, CANCEL, PICK_CANCEL) or text_in_region(task, SKIP, PICK_CANCEL)
         if way_out is None:

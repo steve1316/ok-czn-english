@@ -366,6 +366,10 @@ msgstr "以信用点接收"
 msgid "Epiphany Again"
 msgstr "重新闪光"
 
+# From handle_grant_flash: _clean_match(box.name, "赋予闪光")
+msgid "Apply Epiphany"
+msgstr "赋予闪光"
+
 # From handle_expedition_result: _get_game_text(task, "探险结果") in title_box.name
 msgid "Exploration Results"
 msgstr "探险结果"
