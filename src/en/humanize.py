@@ -213,7 +213,7 @@ def humanizing_click(original):
     """Wrap `PostMessageInteraction.click` with the pacing, the spread and a varied press.
 
     Args:
-        original: The click below, already wrapped by `src/en/cursor.py`.
+        original: The framework's `click`.
 
     Returns:
         The wrapped method.
@@ -244,7 +244,7 @@ def humanizing_key(original):
     """Wrap `PostMessageInteraction.send_key` with the pacing and a varied press.
 
     Args:
-        original: The key below, already wrapped by `src/en/cursor.py`.
+        original: The framework's `send_key`.
 
     Returns:
         The wrapped method.

@@ -1,7 +1,6 @@
 """Check the Input Variance settings on the real settings form, and what they do to clicks, keys and pacing.
 
-The patch is applied to upstream's real `Box` and `PostMessageInteraction`, so a rename upstream fails here. Outside a live run it changes
-nothing, which is why `tests/TestCursor.py` keeps its exact points in the same process.
+The patch is applied to upstream's real `Box` and `PostMessageInteraction`, so a rename upstream fails here.
 """
 
 import os

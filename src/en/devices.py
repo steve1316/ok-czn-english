@@ -1,12 +1,10 @@
-"""Keep the device list on the PC game window, and keep its Refresh from waiting on emulators that are not running.
+"""Keep an emulator's saved capture valid, and keep the device list's Refresh from waiting on emulators that are not running.
 
-Upstream lists emulators above the PC window and, once the saved pick is gone, falls back to a connected emulator. The
-saved PC pick names the window handle, which changes every game restart, so a running emulator kept taking over. Its
-Refresh also dials every installed emulator and reads every process's command line, so each one waited seconds.
+Upstream's Refresh dials every installed emulator and reads every process's command line, so each one waited seconds. Its saved
+capture method is also shared by every kind of device, so one left from the PC game window would stop an emulator from connecting.
 """
 
 from ok import Logger
-from ok.util.window import windows_graphics_available
 
 from src.en.framework import import_ui
 
@@ -94,62 +92,29 @@ def running_emulators():
     yield from emulator_exes(psutil.process_iter(["name"]))
 
 
-def pc_first(self):
-    """Stand in for `DeviceManager.get_devices`, listing the PC game window first.
+def dropping_a_pc_capture(original):
+    """Wrap `DeviceManager.do_start` so a saved capture the emulator does not have falls back to ADB.
 
-    The dropdown and `set_preferred_device(index=...)` both read this order, so they stay in step.
-
-    Args:
-        self: The `DeviceManager`.
-
-    Returns:
-        The known devices, PC window first.
-    """
-    return sorted(self.device_dict.values(), key=lambda device: device.get("device") != "windows")
-
-
-def falling_back_to_pc(original):
-    """Wrap `DeviceManager.set_preferred_device` so a missing pick falls back to the PC window instead of an emulator.
-
-    A pick that is still listed, or one made by index from the dropdown, is left alone.
+    Installs from when the PC client was supported can still have one saved, and connecting with it fails.
 
     Args:
-        original: The framework's `set_preferred_device`.
+        original: The framework's `do_start`.
 
     Returns:
         The wrapped method.
     """
-    def set_preferred_device(self, imei=None, index=-1):
-        if index == -1 and (imei or self.config.get("preferred")) not in self.device_dict:
-            imei = next((device["imei"] for device in self.device_dict.values() if device.get("device") == "windows"), imei)
-        return original(self, imei, index)
+    def do_start(self, notify=True):
+        saved, usable = self.config.get("capture"), self.available_capture_methods()
+        if usable and saved not in usable:
+            logger.info(f"the saved capture {saved} is not one an emulator has, so {usable[0]} is used")
+            self.config["capture"] = usable[0]
+        return original(self, notify)
 
-    return set_preferred_device
-
-
-def naming_a_pc_method(original):
-    """Wrap `DeviceManager.use_windows_capture` so the PC window's saved capture names a method this Windows can run.
-
-    PC and emulator share the one saved value, which the run bar prints as it is. An emulator captured through its window is left alone.
-
-    Args:
-        original: The framework's `use_windows_capture`.
-
-    Returns:
-        The wrapped method.
-    """
-    def use_windows_capture(self):
-        if (self.get_preferred_device() or {}).get("device") == "windows":
-            usable = [name for name in self.windows_capture_config.get("capture_method", []) if name != "WGC" or windows_graphics_available()]
-            if usable and self.config.get("capture") not in usable:
-                self.config["capture"] = usable[0]
-        return original(self)
-
-    return use_windows_capture
+    return do_start
 
 
 def chipping_the_emulator_capture(original, capture_options):
-    """Wrap `ConnectionPill.update_from` so an emulator gets the capture chip the framework only gives the PC window.
+    """Wrap `ConnectionPill.update_from` so an emulator gets the capture chip the framework leaves out.
 
     Args:
         original: The framework's `update_from`.
@@ -171,21 +136,19 @@ def chipping_the_emulator_capture(original, capture_options):
 
 
 def apply():
-    """List and fall back to the PC window first, dial only listening emulators, and find running ones by name."""
+    """Drop a saved PC capture, dial only listening emulators, find running ones by name, and show their capture chip."""
     global _patched
     if _patched:
         return
     from ok.alas.emulator_windows import EmulatorManager
     from ok.device.DeviceManager import DeviceManager
 
-    DeviceManager.get_devices = pc_first
-    DeviceManager.set_preferred_device = falling_back_to_pc(DeviceManager.set_preferred_device)
+    DeviceManager.do_start = dropping_a_pc_capture(DeviceManager.do_start)
     DeviceManager.adb_connect = dialling_only_listening(DeviceManager.adb_connect, listening_ports)
-    DeviceManager.use_windows_capture = naming_a_pc_method(DeviceManager.use_windows_capture)
     EmulatorManager.iter_running_emulator = staticmethod(running_emulators)
     connection_pill = import_ui("shell.run_bar", "ConnectionPill")
     capture_options = import_ui("shell.connection", "capture_options")
     if connection_pill is not None and capture_options is not None:
         connection_pill.update_from = chipping_the_emulator_capture(connection_pill.update_from, capture_options)
     _patched = True
-    logger.info("PC window listed first and used when the saved pick is gone, emulators dialled only while listening")
+    logger.info("emulators are dialled only while listening, and a saved PC capture is dropped")
