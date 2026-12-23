@@ -9,6 +9,8 @@ import re
 import time
 from contextlib import ExitStack
 
+import cv2
+import numpy as np
 from ok import Logger
 
 from src.en import cards, piles, quality
@@ -18,8 +20,8 @@ from src.en.handlers import insert_before, loaded, register, replace, standing_i
 from src.en.navigation import team_pending
 from src.en.game_quality import MONSTER_CARDS
 from src.en.overrides import FARMED_COMBATANT
-from src.en.shop import TAKE_MONSTER_REWARDS
-from src.en.screen import combatant_names, same_line, text_in_region
+from src.en.shop import TAKE_MONSTER_REWARDS, TAKE_NEW_CARDS
+from src.en.screen import combatant_names, frame_of, hsv_of, patch_of, same_line, text_in_region
 
 logger = Logger.get_logger(__name__)
 
@@ -63,6 +65,18 @@ DEAL_LIMIT = 8
 DEAL_WAIT = 0.5
 
 TEAM = "_en_team"
+# Where the task keeps the names of the new cards on the last card screen it read.
+NEW_CARDS = "_en_new_cards"
+# Where a new card's orange "N" can be, measured from the top right corner of the card's `name_region`. It moves with the card's size.
+NEW_BADGE = (-0.030, -0.050, 0.020, 0.025)
+# The badge's own orange, and how wide and tall its disc is as shares of the frame's height. It measures 37 to 41 pixels at 1080, and orange
+# card art gives no blob of that size.
+BADGE_LOW, BADGE_HIGH = np.array((5, 200, 200), dtype=np.uint8), np.array((14, 255, 255), dtype=np.uint8)
+BADGE_SIZE = (0.030, 0.042)
+# How much of the disc's box is orange. The white "N" and the corners take the rest, and it reads 0.55 to 0.57.
+MIN_BADGE_FILL = 0.45
+# How bright the lightest 2% of a card's name has to be. A card drawn dim reads 111 and a normal one 255.
+MIN_NAME_BRIGHTNESS = 180
 
 # The handler that reads the team. It is the scope as well as the anchor: exactly the modes that read a team
 # register it, so anchoring on it keeps the placeholder row off Story, which never reads one.
@@ -246,30 +260,73 @@ def generated_list(task, key, farmed="", free=False, monsters=True):
             if quality.slot_of(name) == slot]
 
 
+def has_badge(task, region, size):
+    """Say whether the orange "N" disc is drawn in part of the frame.
+
+    Args:
+        task: The running task, whose frame is read.
+        region: Where to look, as `(x1, y1, x2, y2)` shares of the frame.
+        size: The least and most the disc's width and height can be, as shares of the frame's height.
+
+    Returns:
+        True when an orange blob of that size and the disc's fill is there.
+    """
+    frame = frame_of(task)
+    hsv = hsv_of(patch_of(frame, region))
+    if hsv is None:
+        return False
+    low, high = (share * frame.shape[0] for share in size)
+    _, _, blobs, _ = cv2.connectedComponentsWithStats(cv2.inRange(hsv, BADGE_LOW, BADGE_HIGH))
+    return any(low <= width <= high and low <= height <= high and area >= MIN_BADGE_FILL * width * height for _, _, width, height, area in blobs[1:])
+
+
+def is_new(task, card):
+    """Say whether a card carries the orange "N" and can be picked.
+
+    Args:
+        task: The running task, whose frame the card was read from.
+        card: The card as the module's `recognize_cards` read it.
+
+    Returns:
+        True for a new card that is not drawn dim.
+    """
+    _, top, right, _ = card["name_region"]
+    badge = (right + NEW_BADGE[0], top + NEW_BADGE[1], right + NEW_BADGE[2], top + NEW_BADGE[3])
+    if not has_badge(task, badge, BADGE_SIZE):
+        return False
+    name = hsv_of(patch_of(frame_of(task), card["name_region"]))
+    return name is not None and bool(np.percentile(name[..., 2], 98) >= MIN_NAME_BRIGHTNESS)
+
+
 def filling_in(original, task_module, free=False, monster_choice=False):
-    """Wrap a config reader so an empty priority list is filled in from what is on screen.
+    """Wrap a config reader so an empty priority list is filled in from what is on screen, with new cards ahead of any list.
 
     Args:
         original: The module's own `_get_config_value`.
         task_module: The module whose copy of it is being replaced, named for the log.
         free: True when the handler reading it is a reward screen, from `FREE`.
-        monster_choice: True when the screen takes a battle's card, so `TAKE_MONSTER_REWARDS` decides on Monster Cards.
+        monster_choice: True when the screen takes a battle's card, so `TAKE_MONSTER_REWARDS` and `TAKE_NEW_CARDS` apply.
 
     Returns:
         The replacement reader.
     """
     def patched(task, key, default):
         configured = original(task, key, default)
+        if monster_choice and key in (CARD_KEY, SORTIE_CARD_KEY) and original(task, TAKE_NEW_CARDS, True):
+            new = getattr(task, NEW_CARDS, [])
+        else:
+            new = []
         if configured:
-            return configured
+            return [*new, *configured] if new else configured
         # Through `original` rather than the module attribute, which is this function for the length of the
         # call - asking through that would come straight back here.
         monsters = not monster_choice or original(task, TAKE_MONSTER_REWARDS, True)
         generated = generated_list(task, key, original(task, FARMED_COMBATANT, ""), free, monsters)
-        if not generated:
+        if not generated and not new:
             return configured
-        logger.info(f"{task_module}: {key} is empty, offering {generated}")
-        return generated
+        offered = [*new, *(name for name in generated or [] if name not in new)]
+        logger.info(f"{task_module}: {key} is empty, offering {offered}")
+        return offered
 
     return patched
 
@@ -366,22 +423,29 @@ def after_the_deal(handler, utils):
     return handle_card_reward
 
 
-def spelled_out(recognise):
-    """Wrap a card reader so each card carries the client's own spelling of its name.
+def spelled_out(recognise, assign=False):
+    """Wrap a card reader so each card carries the client's own spelling of its name, and the new ones are remembered.
 
     The filled-in lists hold that spelling, and upstream picks by plain containment in the name it read, so live a
     Black Dance read as `Back Dance` matched nothing and the reward was skipped.
 
     Args:
         recognise: The module's own `recognize_cards`.
+        assign: True on the screen that hands a picked card to a combatant, where a card that was new on the reward screen still counts.
 
     Returns:
         The replacement reader.
     """
-    def recognised(*args, **kwargs):
-        found = recognise(*args, **kwargs)
+    def recognised(task, *args, **kwargs):
+        found = recognise(task, *args, **kwargs)
         for card in found or []:
             card["name"] = card.get("name") and quality.CARD_INDEX.look_up(card["name"]) or card.get("name")
+        if found:
+            before = getattr(task, NEW_CARDS, []) if assign else []
+            new = [card["name"] for card in found if card["name"] and (card["name"] in before or is_new(task, card))]
+            if new:
+                logger.debug(f"New cards on screen: {new}")
+            setattr(task, NEW_CARDS, new)
         return found
 
     return recognised
@@ -410,7 +474,7 @@ def with_generated_lists(handler, modules):
                 # Read before the stand-ins go up, so each wraps the module's own reader rather than itself.
                 stand_ins = {"_get_config_value": filling_in(module._get_config_value, module.__name__, free, monster_choice)}
                 if "recognize_cards" in vars(module):
-                    stand_ins["recognize_cards"] = spelled_out(module.recognize_cards)
+                    stand_ins["recognize_cards"] = spelled_out(module.recognize_cards, assign)
                 stack.enter_context(standing_in(module, **stand_ins))
             return handler(task)
 

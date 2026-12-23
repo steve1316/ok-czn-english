@@ -359,6 +359,9 @@ msgstr "Meditate on Pinned Cards"
 msgid "Take Monster Card Rewards"
 msgstr "Take Monster Card Rewards"
 
+msgid "Always Take New Cards"
+msgstr "Always Take New Cards"
+
 msgid "Extract Spare Equipment"
 msgstr "Extract Spare Equipment"
 

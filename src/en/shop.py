@@ -49,6 +49,8 @@ BUY_CARDS = "Buy Shop Cards"
 OLD_BUY_CARDS = "Buy Monster Cards"
 # The fork's switch for taking Monster Cards off a battle's card reward, which `src/en/rewards.py` reads. On by default, as upstream takes them.
 TAKE_MONSTER_REWARDS = "Take Monster Card Rewards"
+# The fork's switch for taking a card marked with the orange "N" ahead of every other pick, which `src/en/rewards.py` reads. On by default.
+TAKE_NEW_CARDS = "Always Take New Cards"
 # The mode whose shop removals only take a Curse or Basic card. Chaos keeps upstream's pick.
 SORTIE_MODE = "SortieMode"
 # The shelf's removal caption as `handle_shop` taps it, and the action `select_card` is handed for the prompt that tap opens.

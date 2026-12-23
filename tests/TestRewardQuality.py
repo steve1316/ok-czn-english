@@ -245,7 +245,7 @@ class TestRewardQuality(unittest.TestCase):
 
     def test_a_misread_reward_is_still_picked(self):
         # Live, Black Dance was read as `Back Dance`, so upstream found no listed name in it and skipped the reward.
-        offer = [{"name": "Dark Mist Secret Art: Back Dance", "x": 0.7375, "y": 0.3472}]
+        offer = [{"name": "Dark Mist Secret Art: Back Dance", "x": 0.7375, "y": 0.3472, "name_region": (0.66, 0.33, 0.82, 0.36)}]
         boxes = {rewards.OBTAIN_TITLE_AT: rewards.OBTAIN_TITLE, (0.883, 0.131): "请选择1张要获得的卡牌"}
         clicks = []
         task = types.SimpleNamespace(sleep=lambda seconds: None, log_info=lambda *args, **kwargs: None)
