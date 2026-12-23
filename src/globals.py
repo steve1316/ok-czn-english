@@ -19,7 +19,7 @@ class Globals(QObject):
         from src.ui.SponsorDialog import install_sponsor_dialog
         from src.en import (  # noqa: E501
             android, battle, boss, chaos_entry, claims, dashboard, deck, delegate, desire, devices, dialogue, dice, draft, end_home, enter, epiphany, equipment, etched_memory, events, farm_start, fates, forms, frame_log, game_language, heal, hide_notice,
-            humanize, kept_forms, log_text, loot_cards, meditation, memory_limit, monitors, navigation, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, reobserve, remote, rest,
+            kept_forms, log_text, loot_cards, meditation, memory_limit, monitors, navigation, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, reobserve, remote, rest,
             rewards, storage_full, sections, reason, route, shell, shop, shutdown, sortie_loop, stall, story, summary, task_list, templates, notify, stuck, update_notes, upload, zero_system,
         )
 
@@ -93,7 +93,6 @@ class Globals(QObject):
         shutdown.apply()
         devices.apply()
         android.apply()
-        humanize.apply()
         monitors.apply()
         # Last of the handler-list edits, so it wraps the lists every other module has finished shaping.
         claims.apply()
