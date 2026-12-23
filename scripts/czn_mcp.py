@@ -29,7 +29,7 @@ HEARTBEAT = 5
 
 server = MCPServer(
     "czn",
-    instructions="Drives a running `python main_debug.py` session of the CZN bot (PC client or Android emulator). Coordinates are fractions "
+    instructions="Drives a running `python main_debug.py` session of the CZN bot on an Android emulator. Coordinates are fractions "
                  "of the 16:9 game frame. While a mode runs, hold the bot before clicking through screens yourself, and release it afterwards.",
 )
 
@@ -76,7 +76,7 @@ def status() -> dict:
 
 @server.tool()
 def connect() -> dict:
-    """Connect the device picked in the app (game window or emulator), as Start would, without running a mode."""
+    """Connect the emulator picked in the app, as Start would, without running a mode."""
     return call("connect")
 
 

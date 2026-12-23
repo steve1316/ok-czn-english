@@ -240,7 +240,7 @@ def _ensure_device():
     og.device_manager.do_refresh(True)
     device = og.device_manager.get_preferred_device()
     if device is None:
-        raise RuntimeError("no device selected - pick the game window or emulator in the app")
+        raise RuntimeError("no device selected - pick your emulator in the app")
     # `start_device` launches a device that is not running. The Start button skips it when `start_exe` is off, so this refuses instead.
     if not device["connected"] and not og.app.start_controller.start_exe:
         raise RuntimeError("the game or its emulator is not running - start it, then connect again")

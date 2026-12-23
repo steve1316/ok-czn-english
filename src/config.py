@@ -7,7 +7,6 @@ from ok import ConfigOption
 
 from src.en.analysis import analysis_option
 from src.en.game_language import language_option
-from src.en.humanize import human_input_option
 
 version = "dev"
 #不需要修改version, Github Action打包会自动修改
@@ -105,7 +104,7 @@ config = {
     'debug': False,  # Optional, default: False
     'use_gui': True, # 目前只支持True
     'config_folder': 'configs', #最好不要修改
-    'global_configs': [language_option, ocr_backend_option, analysis_option, human_input_option],
+    'global_configs': [language_option, ocr_backend_option, analysis_option],
     'screenshot_processor': make_bottom_right_black, # 在截图的时候对frame进行修改, 可选
     'gui_icon': 'icons/icon.png', #窗口图标, 最好不需要修改文件名
     'wait_until_before_delay': 0,
@@ -118,23 +117,7 @@ config = {
             'use_openvino': resolve_use_openvino(),
         }
     },
-    'windows': {  # Windows游戏请填写此设置
-        # ssr-stove-shield.exe is the anti-cheat shield and is shared by both clients. The other two are the
-        # launchers: ssr-xcent.exe for the CN client, the ucldr loader for the Global one.
-        'exe': ['ssr-xcent.exe', 'ssr-stove-shield.exe', 'ucldr_ChaosZeroNightmare_GL_loader_x64.exe'],
-        # optional, if set, will search the exe only
-        # 'hwnd_class': 'UnrealWindow', #增加重名检查准确度
-        # The game runs elevated, so Windows UIPI blocks messages posted from a normal-privilege process and
-        # every click fails with 'Access is denied'. Run the app as Administrator and both methods work.
-        # PostMessage leads, since the first is the default: Genshin posts every key with the A key's scan code,
-        # which the client reads instead of the key, so no card or Ego hotkey lands.
-        'interaction': ['PostMessage', 'Genshin'], # Genshin:某些操作可以后台, 部分游戏支持 PostMessage:可后台点击, 极少游戏支持 ForegroundPostMessage:前台使用PostMessage Pynput/PyDirect:仅支持前台使用
-        'capture_method': ['WGC', 'BitBlt_RenderFull', 'BitBlt'],  # Windows版本支持的话, 优先使用WGC, 否则使用BitBlt_Full. 支持的capture有 BitBlt, WGC, BitBlt_RenderFull, DXGI
-        'check_hdr': False, #当用户开启AutoHDR时候提示用户, 但不禁止使用
-        'force_no_hdr': False, #True=当用户开启AutoHDR时候禁止使用
-        'require_bg': True # 要求使用后台截图
-    },
-    'adb': {  # Android emulators. The Global client's package, launched and brought to front on Start.
+    'adb': {  # Android emulators only, as the game detects the bot on its PC client. The Global client's package, launched and brought to front on Start.
         'packages': ['com.smilegate.chaoszero.stove.google'],
     },
     # ok-script's own MCP, off for the user GUI. `main_debug.py` turns it on. Its port stays clear of ok-ba-english's 8775.
@@ -151,9 +134,8 @@ config = {
     },
     'supported_resolution': {
         'ratio': '16:9', #支持的游戏分辨率
-        'resize_to': [(2560, 1440), (1920, 1080), (1600, 900), (1280, 720)], #比例或最低分辨率不满足时，按顺序尝试调整Windows窗口
         'min_size': (1280, 720), #只要求16:9且不低于720p，满足条件时不强制调整窗口
-        'force_ratio': True, #不弹分辨率报错弹窗，由resize_to处理
+        'force_ratio': True, # A wrong resolution stops the run instead of only warning.
     },
     'links': { # 关于里显示的链接, 可选
             'default': {

@@ -6,16 +6,16 @@
   </h1>
 
   <p>
-    Automation for the Global (English) PC client of Chaos Zero Nightmare. It plays Chaos Manifestation, Sortie, Story
+    Automation for the Global (English) version of Chaos Zero Nightmare on Android emulators. It plays Chaos Manifestation, Sortie, Story
     and your daily chores for you by reading the screen and pressing buttons, built on <a href="https://github.com/ok-oldking/ok-script">ok-script</a>.
   </p>
 
-  <p><i>It only simulates mouse and keyboard input. It never reads game memory or touches game files.</i></p>
+  <p><i>It only simulates taps and key presses. It never reads game memory or touches game files.</i></p>
 </div>
 
 <div align="center">
 
-![Platform](https://img.shields.io/badge/platform-Windows-blue)
+![Platform](https://img.shields.io/badge/platform-Android%20emulator%20on%20Windows-blue)
 [![GitHub release](https://img.shields.io/github/v/release/steve1316/ok-czn-english)](https://github.com/steve1316/ok-czn-english/releases)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/5Yv4kqjAbm)
 
@@ -23,8 +23,12 @@
 
 > [!NOTE]
 > Started as a fork of [baoxin1100/ok-kes](https://github.com/baoxin1100/ok-kes) and is now developed on its own. It is
-> built and tested for the **Global** client, on PC and on Android emulators. It has drifted far enough from the original that the Chinese
+> built and tested for the **Global** client on Android emulators. It has drifted far enough from the original that the Chinese
 > clients will likely run into trouble - use ok-kes for those.
+
+> [!WARNING]
+> **Android emulators only.** The PC client is no longer supported because the game now detects the bot there. Do not use an
+> older version of this app with the PC client.
 
 > [!CAUTION]
 > A free, open-source tool for personal use. Use it at your own risk: this project is not responsible for anything that
@@ -34,12 +38,9 @@
 
 1. **Download the installer** from [Releases](https://github.com/steve1316/ok-czn-english/releases) and run it. The app
    updates itself on launch.
-2. **Run it as Administrator** for the PC game. It runs elevated, so without this Windows silently drops every click the app sends.
-3. **Set up the game** in English:
-   - **PC:** 1920x1080, with the keyboard control display turned **off**. Other resolutions will not play well with the bot.
-   - **Emulator (MuMu):** 1920x1080 at 240 DPI.
-   - For Chaos Manifestation, turn on the game's automatic combat and story playback.
-4. **Pick the PC game or your emulator** in the app.
+2. **Set up your emulator:** 1920x1080 at 240 DPI. MuMu is the one this is tested on.
+3. **Set up the game** in English. For Chaos Manifestation, turn on its automatic combat and story playback.
+4. **Pick your emulator** in the app.
 5. **Pick a mode** on the **Tasks** page and press **Run task**.
    - For Chaos, open the one you want to farm first, or start on the home screen and set **Chaos Type** to Regular or Event.
 
@@ -103,13 +104,11 @@ one screen for a minute.
 
 ## Troubleshooting
 
-1. **Clicks do nothing:** run the app as Administrator.
-2. **Antivirus:** add the install folder to your exceptions, Windows Defender included.
-3. **Wrong reads:** turn off graphics card filters and sharpening, keep the game's default brightness, and close
+1. **Antivirus:** add the install folder to your exceptions, Windows Defender included.
+2. **Wrong reads:** turn off graphics card filters and sharpening, keep the game's default brightness, and close
    overlays that draw over the game.
-4. **Resolution:** run the game at 1920x1080. Other resolutions will not play well with the bot.
-5. **Emulator run stops at once:** check it is at 1920x1080, 240 DPI.
-6. **Still stuck:** check you are on the latest release, then ask on [Discord](https://discord.gg/5Yv4kqjAbm).
+3. **Run stops at once:** set the emulator to 1920x1080 at 240 DPI. The bot does not run at any other size.
+4. **Still stuck:** check you are on the latest release, then ask on [Discord](https://discord.gg/5Yv4kqjAbm).
 
 ---
 

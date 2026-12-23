@@ -17,7 +17,7 @@ from ok.util.config import Config  # noqa: E402
 
 from src import config as src_config  # noqa: E402
 from src.config import config  # noqa: E402
-from src.en import android, devices, game_language, kept_forms, monitors, shell, shutdown, task_list, update_notes  # noqa: E402
+from src.en import android, devices, game_language, kept_forms, monitors, shell, shutdown, tap_spread, task_list, update_notes  # noqa: E402
 from src.en.framework import import_ui  # noqa: E402
 from tests.fakes import EchoApp  # noqa: E402
 
@@ -273,9 +273,9 @@ class TestAppShell(unittest.TestCase):
         names = [option.name for option in config["global_configs"]]
         self.assertNotIn("Game Hotkey Config", names)
 
-    def test_a_fresh_install_sends_keys_by_post_message(self):
-        # The first method is the default, and Genshin sends every key as A, so no card or Ego hotkey ever lands.
-        self.assertEqual("PostMessage", config["windows"]["interaction"][0])
+    def test_the_pc_client_is_not_offered(self):
+        # The game detects the bot on its PC client, so a window entry coming back would put accounts at risk.
+        self.assertNotIn("windows", config)
 
     def test_auto_ocr_never_picks_openvino(self):
         # OpenVINO crashed the app at startup on an Intel machine, so it must stay opt-in.
@@ -552,34 +552,33 @@ class TestEmulatorConnect(unittest.TestCase):
                      types.SimpleNamespace(info={"name": "chrome.exe"}, exe=lambda: self.fail("a non-emulator's path was read"))]
         self.assertEqual(["C:/BlueStacks_nxt/HD-Player.exe"], list(devices.emulator_exes(processes)))
 
-    def test_the_pc_window_is_listed_and_picked_ahead_of_a_running_emulator(self):
+    def test_a_capture_saved_for_the_pc_client_does_not_stop_an_emulator(self):
         from ok.device.DeviceManager import DeviceManager
 
-        listed = {"Rvc64": {"imei": "Rvc64", "device": "adb", "connected": True}, "pc": {"imei": "pc", "device": "windows", "connected": False}}
-        cases = (("a restart left the saved window handle stale", "pc_393312", "pc"),
-                 ("a fresh install has no saved pick", "", "pc"),
-                 ("an emulator the user picked is kept", "Rvc64", "Rvc64"))
-        for why, saved, picked in cases:
+        cases = (("left from the PC client", "BitBlt_RenderFull", "adb"), ("the old default", "windows", "adb"), ("a working pick is kept", "adb", "adb"))
+        for why, saved, expected in cases:
             with self.subTest(why):
-                manager = types.SimpleNamespace(config={"preferred": saved}, device_dict=listed, start=lambda: None)
-                devices.falling_back_to_pc(DeviceManager.set_preferred_device)(manager)
-                self.assertEqual(picked, manager.config["preferred"])
-        self.assertEqual(["pc", "Rvc64"], [device["imei"] for device in devices.pc_first(manager)])
-
-    def test_the_pc_window_never_keeps_a_capture_it_cannot_run(self):
-        """The run bar prints the saved value as it is, so an emulator's "adb" showed beside the PC window."""
-        cases = (("left over from an emulator", "windows", "adb", False, "BitBlt_RenderFull"),
-                 ("left over, where WGC works", "windows", "adb", True, "WGC"),
-                 ("WGC on a Windows too old for it", "windows", "WGC", False, "BitBlt_RenderFull"),
-                 ("a working pick is kept", "windows", "BitBlt_RenderFull", True, "BitBlt_RenderFull"),
-                 ("an emulator captured by its window is left alone", "adb", "windows", False, "windows"))
-        for why, kind, saved, has_wgc, expected in cases:
-            with self.subTest(why), mock.patch.object(devices, "windows_graphics_available", return_value=has_wgc):
-                manager = types.SimpleNamespace(config={"capture": saved}, windows_capture_config={"capture_method": ["WGC", "BitBlt_RenderFull"]},
-                                          get_preferred_device=lambda: {"device": kind})
+                manager = types.SimpleNamespace(config={"capture": saved})
+                manager.available_capture_methods = lambda: DeviceManager.available_capture_methods(manager, {"device": "adb"})
                 used = []
-                devices.naming_a_pc_method(lambda m: used.append(m.config["capture"]))(manager)
+                devices.dropping_a_pc_capture(lambda m, notify: used.append(m.config["capture"]))(manager)
                 self.assertEqual([expected], used)
+
+
+class TestTapSpread(unittest.TestCase):
+    """The framework's own variance rounds away, so without the patch every tap on a button lands on one pixel."""
+
+    def test_taps_spread_but_stay_near_the_middle_of_the_button(self):
+        from ok import og
+        from ok.feature.Box import Box
+
+        # Restored afterwards, as other tests in this process expect exact points.
+        with mock.patch.object(Box, "relative_with_variance", tap_spread.spreading_in_box(Box.relative_with_variance)), \
+                mock.patch.object(og, "executor", object(), create=True):
+            points = {Box(100, 200, 200, 40).relative_with_variance() for _ in range(500)}
+        self.assertGreater(len(points), 50)
+        for x, y in points:
+            self.assertTrue(130 <= x <= 270 and 206 <= y <= 234, (x, y))
 
 
 class TestMonitorLeftOfTheMain(unittest.TestCase):

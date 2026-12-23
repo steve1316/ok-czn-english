@@ -18,9 +18,9 @@ class Globals(QObject):
         # Everything English-only lives under src/en/ so upstream's files stay untouched.
         from src.ui.SponsorDialog import install_sponsor_dialog
         from src.en import (  # noqa: E501
-            android, battle, boss, chaos_entry, claims, cursor, dashboard, deck, delegate, desire, devices, dialogue, dice, draft, end_home, enter, epiphany, equipment, etched_memory, events, farm_start, fates, forms, frame_log, game_language, heal, hide_notice,
-            humanize, kept_forms, log_text, loot_cards, meditation, memory_limit, monitors, navigation, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, reobserve, remote, rest,
-            rewards, storage_full, sections, reason, route, shell, shop, shutdown, sortie_loop, stall, story, summary, task_list, templates, notify, stuck, update_notes, upload, zero_system,
+            android, battle, boss, chaos_entry, claims, dashboard, deck, delegate, desire, devices, dialogue, dice, draft, end_home, enter, epiphany, equipment, etched_memory, events, farm_start, fates, forms, frame_log, game_language, heal, hide_notice,
+            kept_forms, log_text, loot_cards, meditation, memory_limit, monitors, navigation, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, reobserve, remote, rest,
+            rewards, storage_full, sections, reason, route, shell, shop, shutdown, sortie_loop, stall, story, summary, tap_spread, task_list, templates, notify, stuck, update_notes, upload, zero_system,
         )
 
         # Neither does anything outside a debug run, and nothing else depends on when they start.
@@ -93,9 +93,7 @@ class Globals(QObject):
         shutdown.apply()
         devices.apply()
         android.apply()
-        cursor.apply()
-        # After cursor, so a borrowed cursor lands on the spread point and the reaction delay runs before the player's input is frozen.
-        humanize.apply()
+        tap_spread.apply()
         monitors.apply()
         # Last of the handler-list edits, so it wraps the lists every other module has finished shaping.
         claims.apply()
