@@ -20,7 +20,7 @@ class Globals(QObject):
         from src.en import (  # noqa: E501
             android, battle, boss, chaos_entry, claims, cooking, dashboard, deck, delegate, desire, devices, dialogue, dice, draft, end_home, enter, epiphany,
             equipment, etched_memory, events, farm_start, fates, forms, frame_log, game_language, gather, heal, hide_notice, kept_forms, log_text, loot_cards, meditation, memory_limit,
-            monitors, navigation, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, reobserve, remote, rest, rewards, storage_full,
+            monitors, navigation, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, preserve, reobserve, remote, rest, rewards, storage_full,
             sections, reason, route, shell, shop, shutdown, sortie_loop, stall, story, summary, tap_spread, task_list, templates, notify, stuck, update_notes,
             upload, zero_system,
         )
@@ -65,6 +65,7 @@ class Globals(QObject):
         chaos_entry.apply()
         cooking.apply()
         gather.apply()
+        preserve.apply()
         end_home.apply()
         equipment.apply()
         # After equipment: both read on the capture's close tap, and the gear has to be read before the deck read leaves the Combatants tab.
