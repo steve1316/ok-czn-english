@@ -104,12 +104,11 @@ one screen for a minute.
 
 ## Troubleshooting
 
-1. **PC client not listed:** it is no longer supported. Play on an Android emulator instead.
-2. **Antivirus:** add the install folder to your exceptions, Windows Defender included.
-3. **Wrong reads:** turn off graphics card filters and sharpening, keep the game's default brightness, and close
+1. **Antivirus:** add the install folder to your exceptions, Windows Defender included.
+2. **Wrong reads:** turn off graphics card filters and sharpening, keep the game's default brightness, and close
    overlays that draw over the game.
-4. **Run stops at once:** set the emulator to 1920x1080 at 240 DPI. The bot does not run at any other size.
-5. **Still stuck:** check you are on the latest release, then ask on [Discord](https://discord.gg/5Yv4kqjAbm).
+3. **Run stops at once:** set the emulator to 1920x1080 at 240 DPI. The bot does not run at any other size.
+4. **Still stuck:** check you are on the latest release, then ask on [Discord](https://discord.gg/5Yv4kqjAbm).
 
 ---
 
