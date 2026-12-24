@@ -13,7 +13,7 @@ from unittest import mock
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.en import craft_dish, recipes  # noqa: E402
+from src.en import add_dish, craft_dish, recipes  # noqa: E402
 from src.en.handlers import standing_in  # noqa: E402
 from src.en.recipes import BASICS, HUNTS, MYTHIC, RECIPES, SEEDED, SPIRITBEAST, SWARM, Kitchen, closest, closest_rolling, kitchen_of  # noqa: E402
 
@@ -169,6 +169,44 @@ class TestRecipes(unittest.TestCase):
                                       (closest_rolling, "ich Seed of Seeding S", SANDWICH), (closest_rolling, "Seed of Seeding S", None)):
             with self.subTest(read):
                 self.assertEqual(expected, match(read, RECIPES))
+
+
+class TestReplaceDish(unittest.TestCase):
+    """The popup that swaps one of a full combatant's two dishes for the new one."""
+
+    def swap(self, held, new, team):
+        """Show the popup once.
+
+        Args:
+            held: The two held dishes as `(name, grade)`.
+            new: The new dish as `(name, grade)`.
+            team: What the other combatants hold, as row -> dish -> grade.
+
+        Returns:
+            Where the popup was tapped.
+        """
+        kitchen = Kitchen()
+        kitchen.learned |= {BAR, TARTARE}
+        kitchen.held = {0: dict(held), **team}
+        kitchen.dishes = recipes.DISH_SLOTS
+        task = SimpleNamespace(frame=None, click_relative=mock.Mock(), sleep=lambda seconds: None, **{recipes.KITCHEN: kitchen})
+        shown = [*held, new]
+        places = (*add_dish.HELD_X, add_dish.NEW_X)
+        with standing_in(add_dish, text_in_region=lambda *args: True, grade_at=lambda frame, x, y: shown[places.index(x)][1], picked=lambda frame, place: False,
+                         recipe_in=lambda task_, region: shown[min(range(3), key=lambda place: abs(places[place] - (region[0] + region[2]) / 2))][0]):
+            self.assertTrue(add_dish.handle_replace_dish(task))
+        return task.click_relative.call_args.args
+
+    def test_the_weakest_dish_goes_unless_full_course_hangs_on_it(self):
+        others = {1: {BRUNCH: MYTHIC, SANDWICH: MYTHIC}, 2: {BRUNCH: MYTHIC, SANDWICH: MYTHIC}}
+        left, right = ((x, add_dish.CARD_Y) for x in add_dish.HELD_X)
+        for why, held, new, team, expected in (
+            ("the weaker one goes", [("Steamed Welwitschia", 0), (BRUNCH, 1)], (TARTARE, 1), {1: {BAR: 0, SANDWICH: 2}, 2: others[2]}, left),
+            ("the only Swarm dish stays", [(BAR, 0), (BRUNCH, 1)], (TARTARE, 2), others, right),
+            ("nothing weaker", [(SANDWICH, 2), (BRUNCH, 2)], (TARTARE, 1), {1: {BAR: 0, SANDWICH: 2}, 2: others[2]}, add_dish.CANCEL),
+        ):
+            with self.subTest(why):
+                self.assertEqual(expected, self.swap(held, new, team))
 
 
 if __name__ == "__main__":
