@@ -170,6 +170,12 @@ class TestMemoryLimit(unittest.TestCase):
         self.assertTrue(handle_hide_notice(task))
         self.assertEqual(1, len(task.clicked))
 
+    def test_a_question_always_said_yes_to_is_hidden_until_the_next_login(self):
+        task = FakeTask([FakeBox("Would you like to begin crafting?", 0.500, 0.100, width=600, units="fraction"),
+                         FakeBox("Do not show until next login", 0.500, 0.500, width=330, units="fraction")])
+        self.assertTrue(handle_hide_notice(task))
+        self.assertEqual(1, len(task.clicked))
+
     def test_the_end_of_turn_warning_is_not_hidden(self):
         """`battle.py` reads this warning to take back a turn ended too early, so it has to keep coming."""
         task = FakeTask([FakeBox("Cards in your hand can still be used.", 0.500, 0.400, width=600, units="fraction"),

@@ -14,10 +14,13 @@ from src.en.screen import text_in_region
 logger = Logger.get_logger(__name__)
 
 # The checkbox captions, "Don't see for a week" and "Do not show again for today.", cut no shorter so a line of dialogue does not match.
+# "Do not show until next login" only counts beside one of `ASKED`, since `battle.py` reads the end-of-turn warning carrying it.
 CAPTIONS = ("see for a week", "show again for today")
-# The caption that is only ticked beside the question Skip asks, since `battle.py` reads the end-of-turn warning that carries it too.
-UNTIL_LOGIN = "show until next login"
+UNTIL_LOGIN = "until next login"
+# What Skip asks on a story's bar.
 SKIP_STORY = "Do you want to skip this story"
+# The questions the bot always says yes to: skipping a story, learning a recipe, cooking it, and a free Epiphany reroll.
+ASKED = (SKIP_STORY, "Acquiring this recipe", "begin crafting", "only be replaced with a higher grade", "refresh the Epiphany effects for free")
 # The whole screen, as (x1, y1, x2, y2). Popups differ in height, so the caption has no one place.
 ANYWHERE = (0.0, 0.0, 1.0, 1.0)
 # How long the popup gets to finish opening before the box is tapped. A tap that lands while it opens can dismiss it.
@@ -39,7 +42,7 @@ def handle_hide_notice(task):
     Returns:
         True when it ticked the box, so Confirm is pressed on a later frame.
     """
-    captions = (*CAPTIONS, UNTIL_LOGIN) if text_in_region(task, SKIP_STORY, ANYWHERE) else CAPTIONS
+    captions = (*CAPTIONS, UNTIL_LOGIN) if any(text_in_region(task, question, ANYWHERE) for question in ASKED) else CAPTIONS
     caption = next((box for text in captions if (box := text_in_region(task, text, ANYWHERE))), None)
     if caption is None or time.monotonic() - getattr(task, TICKED, float("-inf")) < RETRY:
         return False
