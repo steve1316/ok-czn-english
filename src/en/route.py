@@ -5,7 +5,11 @@ combatant's sprite or the floor glow can cover it enough to miss, and the run th
 stray event matches. The location pin sits inside the minimap, where nothing is drawn over it.
 """
 
+from ok import Logger
+
 from src.en.handlers import loaded, register, standing_in, wrap
+
+logger = Logger.get_logger(__name__)
 
 # Names this change in the shared record of what a function already carries, so it is applied once.
 TAG = "the minimap pin marks the route screen"
@@ -18,8 +22,14 @@ MINIMAP = (0.019, 0.633, 0.380, 0.972)
 # Over the 853 frames in `captures/`, every route screen scored 0.905-0.987 and nothing else went above 0.716. The zoom
 # icon scored 0.60-0.75 on three of those route screens.
 PIN_THRESHOLD = 0.85
+# The first node icon upstream searches for, a second after it recognised the screen.
+FIRST_NODE = "safezone"
 
 _patched = False
+
+
+class RouteGone(Exception):
+    """The route screen gave way to the next node before a node was tapped."""
 
 
 def finding_the_pin(task, find_feature):
@@ -30,15 +40,25 @@ def finding_the_pin(task, find_feature):
         find_feature: The task's own `find_feature`, which every other search passes straight through to.
 
     Returns:
-        The stand-in `find_feature`.
+        The stand-in `find_feature`, which raises `RouteGone` when the pin it found is gone by the time the nodes are searched for.
     """
+    seen = False
+
     def find(*args, **kwargs):
-        if kwargs.get("feature_name") != ICON:
+        nonlocal seen
+        name = kwargs.get("feature_name")
+        if name != ICON and not (seen and name == FIRST_NODE):
             return find_feature(*args, **kwargs)
         pins = find_feature(feature_name=PIN, box=task.box_of_screen(*MINIMAP), threshold=PIN_THRESHOLD)
+        if name == FIRST_NODE:
+            # With one way on, the party walks there by itself. Upstream takes a page without node icons for the boss and taps it blindly.
+            if not pins:
+                raise RouteGone
+            return find_feature(*args, **kwargs)
         # The expanded map draws the pin too, and `handle_minimizemap` closes it further down the list.
         if pins and find_feature(feature_name=EXPANDED_MAP):
             return []
+        seen = bool(pins)
         return pins
 
     return find
@@ -55,7 +75,11 @@ def reading_the_pin(original):
     """
     def handle_route_selection(task):
         with standing_in(task, find_feature=finding_the_pin(task, task.find_feature)):
-            return original(task)
+            try:
+                return original(task)
+            except RouteGone:
+                logger.info("the route screen moved on by itself, so nothing on it is tapped")
+                return True
 
     return handle_route_selection
 
