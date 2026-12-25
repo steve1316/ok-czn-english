@@ -235,6 +235,19 @@ class TestEventChaos(unittest.TestCase):
         self.assertEqual(game.screen, "event map")
         self.assertFalse(any(abs(x - STORY[0]) < 0.03 and abs(y - STORY[1]) < 0.03 for _, (x, y) in game.taps))
 
+    def test_a_run_started_on_the_event_hub_goes_on_from_there(self):
+        # Live, a run started on the hub sat there, as only the home screen was known.
+        game = game_on("hub", screens=event_screens(1), kind=EVENT_CHAOS)
+        self.assertTrue(run_handler(game)[0])
+        self.assertEqual(game.screen, "event map")
+
+    def test_the_notice_board_over_the_lobby_is_closed(self):
+        # Live, its text was taken for event options and its banner led to the shop.
+        screens = {**SCREENS, "board": ([("Notice", 0.15, 0.12), ("Update", 0.30, 0.12)], [(chaos_entry.BOARD_CLOSE, "home")])}
+        game = game_on("board", screens=screens)
+        self.assertTrue(run_handler(game)[0])
+        self.assertEqual(game.screen, "home")
+
     def test_a_list_opened_on_a_lower_event_is_read_from_its_top(self):
         # The list opens on the last event looked at, which can leave the Event Chaos above it.
         screens = event_screens(1)

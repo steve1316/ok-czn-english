@@ -12,6 +12,7 @@ from src.en.daily_screens import HOME_MENU
 from src.en.daily_screens import JobFailed
 from src.en.daily_screens import WAKE
 from src.en.daily_screens import at_home
+from src.en.daily_screens import go_home
 from src.en.daily_screens import looks
 from src.en.daily_screens import seek
 from src.en.daily_screens import tap_box
@@ -51,6 +52,10 @@ SWIPE_WAIT = 2
 # The calendar icon with the star on the home screen, which opens the Event list.
 STAR = (0.777, 0.05)
 TITLE_BAR = (0.0, 0.0, 0.3, 0.1)
+# The notice board the lobby opens on after a login, by its two tabs, and the X that closes it. Its rotating banner leads to the shop at times.
+BOARD_TABS = ("Notice", "Update")
+BOARD_STRIP = (0.05, 0.08, 0.46, 0.16)
+BOARD_CLOSE = (0.911, 0.12)
 # The Event list's banner column, below its "Recommended Events" header, and the headers that are not banners.
 EVENT_COLUMN = (0.0, 0.17, 0.25, 1.0)
 EVENT_HEADERS = ("Recommended Events", "Regular Events")
@@ -217,6 +222,20 @@ def hub_chaos(task):
     return None
 
 
+def open_event_map(task, node) -> None:
+    """Open the Event Chaos map screen from the event hub.
+
+    Args:
+        task: The running task, on the event hub.
+        node: The hub's "Chaos" box, from `hub_chaos`.
+
+    Raises:
+        JobFailed: If the map screen never shows.
+    """
+    tap_box(task, node)
+    wait_text(task, ENTER, ENTER_CORNER)
+
+
 def walk_event(task) -> None:
     """Go from the home screen to this week's Event Chaos map screen, through the Event list.
 
@@ -246,8 +265,7 @@ def walk_event(task) -> None:
                 node = seek(task, hub_chaos, HUB_WAIT)
                 if node is None:
                     raise JobFailed("the event hub's Chaos node never showed")
-                tap_box(task, node)
-                wait_text(task, ENTER, ENTER_CORNER)
+                open_event_map(task, node)
                 return
     raise JobFailed(NO_EVENT_CHAOS)
 
@@ -270,16 +288,31 @@ def wake(task) -> bool:
 
 
 def handle_chaos_entry(task) -> bool:
-    """Walk a run that is on the home screen to the Chaos the settings pick.
+    """Walk a run that is on the home screen or the event hub to the Chaos the settings pick, closing the lobby's notice board first.
 
     Args:
         task: The running Chaos task, whose `all_texts` holds Chaos's own read of this tick.
 
     Returns:
-        True when the run was on the home screen or its screensaver, whether or not the walk got there. False anywhere else.
+        True when the run was on the home screen, its screensaver, its notice board or the event hub, whether or not the walk got there. False anywhere else.
     """
     if not task.all_texts:
         return wake(task)
+    if all(text_in_region(task, tab, BOARD_STRIP) for tab in BOARD_TABS):
+        logger.info("the lobby's notice board is open, so it is closed")
+        tap(task, BOARD_CLOSE)
+        return True
+    kind = task.config.get(CHAOS_TYPE, EVENT_CHAOS)
+    node = hub_chaos(task)
+    if node is not None:
+        try:
+            if kind == EVENT_CHAOS:
+                open_event_map(task, node)
+            else:
+                go_home(task)
+        except JobFailed as reason:
+            give_up(task, f"Could not leave the event hub: {reason}")
+        return True
     if not any(text_in_region(task, mark, HOME_MENU) for mark in HOME_MARKS):
         return False
     chaos_read = task.all_texts
@@ -287,7 +320,6 @@ def handle_chaos_entry(task) -> bool:
         # The looks left the raw English read in place, which the handlers below would compare their Chinese against.
         task.all_texts = chaos_read
         return False
-    kind = task.config.get(CHAOS_TYPE, EVENT_CHAOS)
     try:
         if kind == EVENT_CHAOS:
             walk_event(task)
