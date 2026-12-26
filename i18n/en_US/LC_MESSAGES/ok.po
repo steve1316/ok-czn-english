@@ -365,6 +365,9 @@ msgstr "Take Monster Card Rewards"
 msgid "Always Take New Cards"
 msgstr "Always Take New Cards"
 
+msgid "Always Take New Equipment"
+msgstr "Always Take New Equipment"
+
 msgid "Extract Spare Equipment"
 msgstr "Extract Spare Equipment"
 
