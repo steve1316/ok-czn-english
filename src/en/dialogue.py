@@ -10,14 +10,17 @@ import random
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
 from ok import Logger
 
 from src.en.board import icon_match
+from src.en.events import find_dim_pins, untried_pin
 from src.en.handlers import append, register
 from src.en.screen import colour_share, frame_of, in_region, patch_of
+from src.en.state import progress_on
 from src.en.story import auto_off, tap
 from src.en.stuck import frozen_for
 
@@ -76,6 +79,12 @@ COLOURED_HIGH = np.array((179, 255, 255), dtype=np.uint8)
 # test frames sit under the brightness floor.
 MAX_MEMORY_COLOUR = 0.05
 MIN_MEMORY_BRIGHTNESS = 80
+# Seconds without a stalled scene after which the next one counts as new.
+NEW_SCENE = 30
+# How long a tapped pin gets to answer, such as a chest opening, before the screen is read again.
+AFTER_PIN = 2
+# Set on the task: how often each dimmed pin of the stalled scene was tapped, so a false one cannot keep it from being tapped through.
+DIM_PINS = "_en_dim_pins"
 # Set on the task: when Auto was last tapped, so a tap that did not take is not repeated every frame.
 TOGGLED = "_en_auto_advance_toggled"
 # A handler Chaos, Sortie and Story all carry, which is how the tap reaches those three.
@@ -137,6 +146,26 @@ def speech_line(task):
     return None
 
 
+def tap_dim_pin(task):
+    """Tap a pin that fog has dimmed, such as a chest in the Treasure Trove, whose caption stays up until the chests are opened.
+
+    Args:
+        task: The running task, whose `frame` holds the current capture.
+
+    Returns:
+        True when a pin was tapped.
+    """
+    left, top, right, bottom = SPEECH_REGION
+    clicks = progress_on(task, DIM_PINS, lambda: SimpleNamespace(clicks={}), NEW_SCENE).clicks
+    pin = untried_pin([(x, y) for x, y in find_dim_pins(frame_of(task)) if left <= x <= right and top <= y <= bottom], clicks)
+    if pin is None:
+        return False
+    x, y = pin
+    task.log_info(f"dimmed pin, tapping the badge at ({x:.3f}, {y:.3f})")
+    task.click(x, y, after_sleep=AFTER_PIN)
+    return True
+
+
 def memory_scene(task):
     """Report whether the frame is a greyscale memory cutscene, whose auto-advance button is locked.
 
@@ -164,7 +193,11 @@ def handle_dialogue(task):
     # A busy screen is checked once here, since it rules out both kinds of line.
     if not task.all_texts or len(task.all_texts) > MAX_TEXT_BOXES:
         return False
-    line = narration_line(task) or speech_line(task)
+    line = narration_line(task)
+    if line is None:
+        line = speech_line(task)
+        if line is not None and tap_dim_pin(task):
+            return True
     if line is None:
         return False
     point = auto_off(frame_of(task))
