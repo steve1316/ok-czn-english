@@ -362,6 +362,15 @@ msgstr "Take Monster Card Rewards"
 msgid "Extract Spare Equipment"
 msgstr "Extract Spare Equipment"
 
+msgid "Off"
+msgstr "Off"
+
+msgid "Unlisted"
+msgstr "Unlisted"
+
+msgid "Everything"
+msgstr "Everything"
+
 msgid "Sortie Level"
 msgstr "Sortie Level"
 

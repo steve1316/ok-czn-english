@@ -12,7 +12,7 @@ from src.en import rewards
 from src.en.dashboard import TEAM_GEAR
 from src.en.game_quality import EQUIPMENT_RARITY
 from src.en.handlers import StandIn, loaded, register, standing_in, wrap
-from src.en.overrides import EXTRACT_SPARE
+from src.en.overrides import EXTRACT_ALL, EXTRACT_SPARE, EXTRACT_UNLISTED, OFF
 from src.en.quality import EQUIPMENT_INDEX, grade
 from src.en.rewards import EQUIPMENT_KEYS
 from src.en.screen import (COMBATANT_NAME_POINTS, PAGE_CLOSE, centre_of, combatant_names, combatant_slot_points, lines_in,
@@ -60,8 +60,10 @@ TEAM_GEAR_TAG = "team equipment"
 PICK_TAG = "mythic pick"
 SELECTED_TAG = "recommended already selected"
 UPGRADE_TAG = "upgrades only"
-LISTS_TAG = "lists empty while extracting"
+LISTS_TAG = "lists while extracting"
 DRAWN_TAG = "waits for the install screen"
+# The Equipment Slot lists' config keys, by slot index.
+SLOT_KEYS = {slot: key for key, slot in EQUIPMENT_KEYS.items()}
 # The client's own grade for a Mythic piece, in `EQUIPMENT_RARITY`.
 MYTHIC_GRADE = "UNIQUE"
 
@@ -123,6 +125,30 @@ def recording_offers(read_info):
         return info
 
     return offered, noted
+
+
+def ranking_misread(read_info, utils):
+    """Make a stand-in for `_equipment_info` that ranks a listed piece whose name was misread, such as "Magic-lnfused Sapphire".
+
+    Upstream only matches a listed name inside the reading or the other way round, so one wrong letter makes a listed piece unlisted.
+
+    Args:
+        read_info: The reader to stand in for, upstream's or another patch's.
+        utils: The module holding `_match_equipment_name`, upstream's own test for a listed name.
+
+    Returns:
+        The stand-in, which corrects the piece's `name` and `rank` in place.
+    """
+    def ranked(task, *args, **kwargs):
+        info = read_info(task, *args, **kwargs)
+        if info and info.get("rank") is None:
+            name, rank = utils._match_equipment_name(EQUIPMENT_INDEX.look_up(info["name"]), info.get("priority") or [])
+            if rank is not None:
+                logger.info(f"{info['name']} is {name}, which the slot's list names")
+                info.update(name=name, rank=rank)
+        return info
+
+    return ranked
 
 
 def recommended_banner(task):
@@ -483,7 +509,7 @@ def is_mythic(task, piece):
 
 
 def upgrading_only(handler, utils):
-    """Wrap `handle_equipment` so a piece only goes to a combatant it upgrades, and with `EXTRACT_SPARE` on only a Mythic goes anywhere.
+    """Wrap `handle_equipment` so a piece only goes to a combatant it upgrades, and one `EXTRACT_SPARE` covers goes to nobody.
 
     Rows are withheld, as for a Mythic, so upstream's own branches finish the job: with none left it extracts the piece, or cancels
     a shop's purchase. A free slot shows as the banner and a listed piece outranks rarity, so both are left to the patches placing them.
@@ -497,15 +523,19 @@ def upgrading_only(handler, utils):
     """
     def wrapped(task):
         find_rows = utils._find_member_level_tags
-        offered, noted = recording_offers(utils._equipment_info)
+        offered, noted = recording_offers(ranking_misread(utils._equipment_info, utils))
 
         def upgraded(task_, *args, **kwargs):
             rows = find_rows(task_, *args, **kwargs)
             if not rows or not offered or is_mythic(task_, offered[-1]):
                 return rows
             piece = offered[-1]
-            if utils._get_config_value(task_, EXTRACT_SPARE, False):
-                logger.info(f"{EXTRACT_SPARE} is on and {piece['name']} is not Mythic, so nobody is offered it")
+            extracting = utils._get_config_value(task_, EXTRACT_SPARE, OFF)
+            # The rank comes from `listing_for_extraction`, so only a piece the user listed carries one here. A name the client's
+            # table does not hold may be a listed piece too garbled to place, and extracting cannot be undone, so it is not covered.
+            if extracting == EXTRACT_ALL or (extracting == EXTRACT_UNLISTED and piece.get("rank") is None
+                                             and EQUIPMENT_INDEX.look_up(piece["name"]) is not None):
+                logger.info(f"{EXTRACT_SPARE} is set to {extracting} and covers {piece['name']}, so nobody is offered it")
                 return []
             ranks = utils._EQUIPMENT_QUALITY_RANKS
             # An unread grade leaves every row, rather than extracting a piece that may have been worth keeping.
@@ -553,10 +583,10 @@ def waiting_for_the_buttons(handler, utils):
     return wrapped
 
 
-def listing_nothing_while_extracting(priority, utils):
-    """Wrap `_equipment_priority` so the Equipment Slot lists read empty while `EXTRACT_SPARE` is on.
+def listing_for_extraction(priority, utils):
+    """Wrap `_equipment_priority` so the Equipment Slot lists hold only what `EXTRACT_SPARE` would keep.
 
-    Every non-Mythic piece is extracted then, so a listed one is too, and the Dellang Shop, which buys by these lists, never sells a Mythic.
+    The Dellang Shop buys by these lists too, so it never pays for a piece the install screen would then extract. It never sells a Mythic.
 
     Args:
         priority: The list reader to wrap, upstream's or another patch's.
@@ -566,7 +596,13 @@ def listing_nothing_while_extracting(priority, utils):
         The wrapped reader.
     """
     def wrapped(task, slot):
-        return [] if utils._get_config_value(task, EXTRACT_SPARE, False) else priority(task, slot)
+        extracting = utils._get_config_value(task, EXTRACT_SPARE, OFF)
+        if extracting == EXTRACT_ALL:
+            return []
+        if extracting == EXTRACT_UNLISTED:
+            # Straight from the config: `rewards` fills an empty list in from the screen, which would count an unlisted piece as listed.
+            return list(task.config.get(SLOT_KEYS[slot]) or [])
+        return priority(task, slot)
 
     return wrapped
 
@@ -939,7 +975,7 @@ def install(utils, utils_chaos=None):
              lambda handler: reading_the_team_gear(handler, utils, utils_chaos), TEAM_GEAR_TAG)
     if utils is None:
         return
-    wrap(utils, "_equipment_priority", lambda priority: listing_nothing_while_extracting(priority, utils), LISTS_TAG)
+    wrap(utils, "_equipment_priority", lambda priority: listing_for_extraction(priority, utils), LISTS_TAG)
     # First, which puts their row readers innermost of those that stand in for one, so the rows they drop are
     # dropped last - after `remembering_slots` has recorded every combatant the screen actually shows.
     wrap(utils, "handle_equipment", lambda handler: upgrading_only(handler, utils), UPGRADE_TAG)

@@ -33,7 +33,7 @@ from src.en.equipment import (  # noqa: E402
     recommended_row, remembering_slots, slot_tier, team_equipment, waiting_for_the_buttons, worn_line,
 )
 from src.en.dashboard import TEAM_GEAR  # noqa: E402
-from src.en.overrides import EXTRACT_SPARE  # noqa: E402
+from src.en.overrides import EXTRACT_ALL, EXTRACT_SPARE, EXTRACT_UNLISTED, OFF  # noqa: E402
 
 WIDTH, HEIGHT = 1920, 1080
 # Where each row's level tag sits, and where the banner sits when that row is the recommended one.
@@ -376,17 +376,17 @@ class TestStandingDownForTheRecommended(unittest.TestCase):
 class TestUpgradesAndExtracting(unittest.TestCase):
     """Who a piece is offered to once nobody has a free slot for it, and what `EXTRACT_SPARE` leaves, with every equipment patch installed."""
 
-    LISTED = ["Corroded Gauntlets"]
+    LISTED = ["Assault Boots"]
     MYTHIC = dict(OFFERED, name="Bangle of Valor", quality=TOP_QUALITY)
 
-    def offered_to(self, piece, held=("史诗", "史诗", "史诗"), recommended=None, switch=False):
+    def offered_to(self, piece, held=("史诗", "史诗", "史诗"), recommended=None, extracting=OFF):
         """Run a stand-in for upstream's install screen through every patch, and the shop's list read beside it.
 
         Args:
             piece: The offered piece as `_equipment_info` reports it.
             held: What each row holds in the piece's slot, as upstream's quality bucket, or None for a slot that could not be read.
             recommended: The row carrying the banner, or None for no banner.
-            switch: The value of `EXTRACT_SPARE`.
+            extracting: The value of `EXTRACT_SPARE`.
 
         Returns:
             A `(rows, listed)` pair: the rows upstream is left to choose from, by index, where none means it extracts the piece,
@@ -409,8 +409,9 @@ class TestUpgradesAndExtracting(unittest.TestCase):
             handle_equipment=screen,
             _equipment_priority=lambda task_, slot: list(self.LISTED),
             _EQUIPMENT_QUALITY_RANKS=UPSTREAM_RANKS,
-            _get_config_value=lambda task_, key, default: {EXTRACT_SPARE: switch}.get(key, default),
-            _equipment_info=lambda task_, *regions: dict(piece),
+            _get_config_value=lambda task_, key, default: {EXTRACT_SPARE: extracting}.get(key, default),
+            _equipment_info=lambda task_, *regions: dict(piece, priority=utils._equipment_priority(task_, piece["slot"])),
+            _match_equipment_name=upstream._match_equipment_name,
             _find_member_level_tags=lambda task_, *args, **kwargs: tags,
             _member_equipment_qualities=qualities,
             _equipment_quality_at=lambda task_, point, allow_empty=False: ("", None),
@@ -424,6 +425,7 @@ class TestUpgradesAndExtracting(unittest.TestCase):
         install(utils)
         task = equipment_screen(recommended)
         task.default_config = {}
+        task.config = {key: list(self.LISTED) for key in EQUIPMENT_KEYS}
         return utils.handle_equipment(task), utils._equipment_priority(task, piece["slot"])
 
     def test_a_piece_only_goes_where_it_upgrades(self):
@@ -439,7 +441,7 @@ class TestUpgradesAndExtracting(unittest.TestCase):
             with self.subTest(label):
                 self.assertEqual((expected, self.LISTED), self.offered_to(piece, **options))
 
-    def test_extracting_offers_nothing_but_a_mythic(self):
+    def test_extracting_everything_offers_nothing_but_a_mythic(self):
         cases = (("an upgrade", OFFERED, {"held": ("", "", "")}, []),
                  ("a free slot", OFFERED, {"recommended": 1}, []),
                  ("a listed piece", dict(OFFERED, rank=0), {}, []),
@@ -447,7 +449,18 @@ class TestUpgradesAndExtracting(unittest.TestCase):
         for label, piece, options, expected in cases:
             with self.subTest(label):
                 # The shop buys by the slot lists, and never sells a Mythic, so they read empty too.
-                self.assertEqual((expected, []), self.offered_to(piece, switch=True, **options))
+                self.assertEqual((expected, []), self.offered_to(piece, extracting=EXTRACT_ALL, **options))
+
+    def test_extracting_the_unlisted_still_places_a_listed_piece(self):
+        # An extracted piece is gone for good, so a listed one has to survive a misread, and a name nobody can place is not extracted.
+        cases = (("an unlisted upgrade", dict(OFFERED, name="Arc Drive"), []),
+                 ("a listed piece", dict(OFFERED, name=self.LISTED[0], rank=0), [0, 1, 2]),
+                 ("a listed piece, misread", dict(OFFERED, name="Assault Bools"), [0, 1, 2]),
+                 ("a name that is no equipment", dict(OFFERED, name="Xq Zzv"), [0, 1, 2]),
+                 ("a Mythic", self.MYTHIC, [0, 1, 2]))
+        for label, piece, expected in cases:
+            with self.subTest(label):
+                self.assertEqual((expected, self.LISTED), self.offered_to(piece, held=("", "", ""), extracting=EXTRACT_UNLISTED))
 
 
 class TestWaitingForTheButtons(unittest.TestCase):
@@ -1009,7 +1022,8 @@ class TestPlacementReadsTheWholeScreen(unittest.TestCase):
         utils = types.SimpleNamespace(
             handle_equipment=screen,
             _get_config_value=lambda task_, key, default: default,
-            _equipment_info=lambda task_, *regions: {"slot": 0},
+            _equipment_info=lambda task_, *regions: {"slot": 0, "name": ""},
+            _match_equipment_name=upstream._match_equipment_name,
             _find_member_level_tags=lambda task_, *args, **kwargs: list(colours),
             _member_equipment_qualities=lambda task_, row: [
                 utils._equipment_quality_at(task_, (row, index), allow_empty=True)[0] for index in range(3)],

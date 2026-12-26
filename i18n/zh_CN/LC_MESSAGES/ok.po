@@ -339,6 +339,15 @@ msgstr "领取怪物卡奖励"
 msgid "Extract Spare Equipment"
 msgstr "提炼多余装备"
 
+msgid "Off"
+msgstr "关闭"
+
+msgid "Unlisted"
+msgstr "未列入优先级的装备"
+
+msgid "Everything"
+msgstr "全部"
+
 msgid "Sortie Level"
 msgstr "出击等级"
 
