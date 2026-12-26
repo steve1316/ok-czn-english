@@ -6,6 +6,7 @@ are read here in the English the client draws, not through `ocr.po`, and every p
 
 import re
 import time
+from collections.abc import Callable
 from collections.abc import Iterator
 from typing import NamedTuple
 
@@ -30,6 +31,8 @@ HOME_MENU = (0.75, 0.0, 1.0, 1.0)
 HOME_CAPTIONS = ("Operational Command", "Ark City")
 # Ark City's bottom bar, which its four areas draw as well.
 ARK_CITY_BAR = (0.0, 0.85, 1.0, 1.0)
+# Two of the areas its overview names. An area's own map names only itself.
+OVERVIEW_AREAS = ("Main Street", "Vacation Spot")
 # Back on every screen past home. The Home button would be one tap, but Team Formation and Excursion do not have it.
 BACK = (0.042, 0.047)
 # An empty part of the home screen, which wakes it from its screensaver.
@@ -261,6 +264,16 @@ def at_home(task) -> bool:
     return all(text_in_region(task, caption, HOME_MENU) for caption in HOME_CAPTIONS)
 
 
+def at_ark_city(task) -> bool:
+    """Say whether the current look is Ark City's overview, rather than the map of one of its areas.
+
+    Args:
+        task: The running task.
+    """
+    return (text_in_region(task, "Garden Cafe", ARK_CITY_BAR) is not None
+            and all(text_in_region(task, area, EVERYWHERE) for area in OVERVIEW_AREAS))
+
+
 def close_items(task) -> None:
     """Tap away every reward panel on screen, and leave the look of what was behind them.
 
@@ -274,18 +287,19 @@ def close_items(task) -> None:
         look(task)
 
 
-def go_home(task) -> None:
+def go_home(task, there: Callable = at_home) -> None:
     """Get to the home screen from wherever the game is.
 
     Args:
         task: The running task.
+        there: Says whether the current look is far enough back. `open_ark_city` also stops at Ark City on the way.
 
     Raises:
         JobFailed: If home has not shown within `HOME_LIMIT` seconds or after `MAX_TAPS` taps on screens with text.
     """
     taps, second = 0, False
     for _ in looks(task, HOME_LIMIT):
-        if at_home(task):
+        if there(task):
             return
         # Home has little or no text while it fades in, and a tap where Back goes opens the ID Card there. So it gets a second look.
         second = not second
@@ -310,7 +324,7 @@ def go_home(task) -> None:
 
 
 def open_ark_city(task) -> None:
-    """Go home and open Ark City from there.
+    """Back out to Ark City's overview when the game is somewhere inside it, or else go home and open it from there.
 
     Args:
         task: The running task.
@@ -318,7 +332,9 @@ def open_ark_city(task) -> None:
     Raises:
         JobFailed: If home or Ark City never shows.
     """
-    go_home(task)
+    go_home(task, lambda task_: at_ark_city(task_) or at_home(task_))
+    if at_ark_city(task):
+        return
     tap_box(task, text_in_region(task, HOME_CAPTIONS[1], HOME_MENU))
     wait_text(task, ("Garden Cafe",), ARK_CITY_BAR, 15)
 

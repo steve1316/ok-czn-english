@@ -142,6 +142,17 @@ class TestScreens(unittest.TestCase):
         self.assertEqual("home", game.screen)
         return [point for _, point in game.taps]
 
+    def test_ark_city_is_reopened_without_going_home(self):
+        # The three Ark City jobs run back to back, and each trip home between them took 5 seconds. An area's map names itself and draws the same bar.
+        bar = ("Garden Cafe", 0.444, 0.922)
+        for name, texts in (("cafe", [("Order Complete", 0.5, 0.5)]), ("area", [("Main Street", 0.101, 0.141), bar])):
+            with self.subTest(name):
+                game = FakeGame({"start": (texts, [(daily_screens.BACK, "ark city")]),
+                                 "ark city": ([("Main Street", 0.308, 0.246), ("Vacation Spot", 0.7, 0.3), bar], [])}, "start")
+                with mock.patch.object(daily_screens, "time", game):
+                    daily_screens.open_ark_city(game)
+                self.assertEqual([("start", daily_screens.BACK)], game.taps)
+
     def test_a_dialog_on_the_way_home_is_answered_with_the_right_button(self):
         # Nothing else gets past the date change, so every job after the daily reset would fail. Any other dialog is cancelled, as this one
         # pays Crystals.

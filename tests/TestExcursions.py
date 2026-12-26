@@ -126,11 +126,10 @@ class TestLaps(unittest.TestCase):
             person = excursion_map.choose(left[task.screen], over)
             if person is None:
                 return excursions.SKIPPED
-            if len(visits) == passes:
-                return excursions.NO_PASSES
+            self.assertLess(len(visits), passes, "opened someone after the last pass")
             left[task.screen].remove(person)
             visits.append((task.screen, person.level))
-            return excursions.VISITED
+            return excursions.LAST_VISIT if len(visits) == passes else excursions.VISITED
 
         with mock.patch.object(daily_screens, "time", game), mock.patch.object(excursions, "visit", visit):
             return excursions.run(game), visits
@@ -167,10 +166,11 @@ class TestVisit(unittest.TestCase):
         """
         person = (0.5, 0.3)
         excursion = [(level, 0.083, 0.892), SPEND]
-        question = [*excursion, ("6/6", 0.934, 0.886), (dialog, 0.502, 0.481), ("Cancel", *CANCEL), ("Confirm", *CONFIRM)]
+        before = ("1/6" if last else "6/6", 0.934, 0.886)
+        question = [*excursion, before, (dialog, 0.502, 0.481), ("Cancel", *CANCEL), ("Confirm", *CONFIRM)]
         screens = {
             "map": ([BAR], [(person, "excursion")] if opens else []),
-            "excursion": ([*excursion, ("6/6", 0.934, 0.886)], [(SPEND[1:], "dialog 0"), (daily_screens.BACK, "map")]),
+            "excursion": ([*excursion, before], [(SPEND[1:], "dialog 0"), (daily_screens.BACK, "map")]),
             "skip": ([("Do you want to skip this story?", 0.501, 0.411), ("Cancel", 0.348, 0.633), ("Confirm", 0.666, 0.633)],
                      [((0.666, 0.633), "reply")]),
             "reply": ([("Let's make it into a stew.", 0.501, 0.494), ("Let's grill it over a fire.", 0.500, 0.376), ("Rossweisse", 0.153, 0.754)],
@@ -211,7 +211,7 @@ class TestVisit(unittest.TestCase):
     def test_the_last_pass_ends_the_visit_at_once(self):
         # Waiting for a number that never reads takes 3 minutes and then fails the job.
         game, outcome = self.visit("1 Communication Pass will be consumed.", last=True)
-        self.assertEqual((excursions.VISITED, "map"), (outcome, game.screen))
+        self.assertEqual((excursions.LAST_VISIT, "done"), (outcome, game.screen))
         self.assertLess(game.now, 30)
 
     def test_confirm_is_only_for_one_pass(self):
