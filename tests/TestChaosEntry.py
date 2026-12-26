@@ -88,11 +88,12 @@ def event_screens(holder):
     Returns:
         A screen table that starts at home.
     """
-    column = [("Event", 0.109, 0.047), ("Recommended Events", 0.089, 0.137), *BANNERS, ("Regular Events", 0.07, 0.845)]
+    # Since Season 6 the page is titled after the open banner, so the title is no way to tell the list.
+    column = [("Galactic Disaster", 0.159, 0.047), ("Recommended Events", 0.089, 0.137), *BANNERS, ("Regular Events", 0.07, 0.845)]
     taps = [((x, y), f"event {index}") for index, (_, x, y) in enumerate(BANNERS)] + [(SWIPED_UP, "event lower")]
     screens = {f"event {index}": (column + (EVENT_CHAOS_SIDE if index == holder else OTHER_SIDE),
                                   taps + ([(MOVE_TO, "hub")] if index == holder else [])) for index in range(len(BANNERS))}
-    lower = [("Event", 0.109, 0.047), ("Regular Events", 0.07, 0.15), *LOWER_BANNERS]
+    lower = [("Next Season", 0.13, 0.047), ("Regular Events", 0.07, 0.15), *LOWER_BANNERS]
     screens["event lower"] = (lower + OTHER_SIDE, [((x, y), "event lower") for _, x, y in LOWER_BANNERS])
     screens["home"] = (SCREENS["home"][0], [(STAR, "event 0")])
     screens["hub"] = ([("Galactic Disaster", 0.159, 0.045), ("Chaos", *HUB_DECOY), ("Story", *STORY), ("Chaos", *HUB_CHAOS), ("Weekly Progress", 0.182, 0.567),

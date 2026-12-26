@@ -59,6 +59,9 @@ BOARD_CLOSE = (0.911, 0.12)
 # The Event list's banner column, below its "Recommended Events" header, and the headers that are not banners.
 EVENT_COLUMN = (0.0, 0.17, 0.25, 1.0)
 EVENT_HEADERS = ("Recommended Events", "Regular Events")
+# Where a header can sit, which is a little above the first banner. Since Season 6 the page's title is the open banner's name, so a header
+# is what tells the list apart.
+HEADER_COLUMN = (0.0, 0.1, 0.25, 1.0)
 # A banner caption's second line sits this close under its first. Banners are ~0.125 apart.
 SAME_BANNER = 0.06
 # What an open banner's right half shows only for the Event Chaos.
@@ -246,7 +249,7 @@ def walk_event(task) -> None:
         JobFailed: If a screen on the way never shows or no banner is the Event Chaos.
     """
     tap(task, STAR)
-    wait_text(task, ("Event",), TITLE_BAR)
+    wait_text(task, EVENT_HEADERS, HEADER_COLUMN)
     to_top(task)
     tried = set()
     for page in range(MAX_PAGES):
