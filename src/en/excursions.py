@@ -80,6 +80,7 @@ UNKNOWN_LOOKS = 10
 VISITED = "visited"
 SKIPPED = "skipped"
 NO_PASSES = "no passes"
+LAST_VISIT = "last visit"
 
 
 def everyone(task) -> list[Person]:
@@ -235,7 +236,7 @@ def visit(task, over: bool) -> str:
         over: Whether people already at `TARGET` may be visited when nobody is under it.
 
     Returns:
-        `VISITED`, `SKIPPED` when nobody here can be, or `NO_PASSES`.
+        `VISITED`, `LAST_VISIT` when that spent the last pass, `SKIPPED` when nobody here can be, or `NO_PASSES`.
 
     Raises:
         JobFailed: If the map never comes back or a visit does not finish.
@@ -272,6 +273,9 @@ def visit(task, over: bool) -> str:
             continue
         play_scene(task, passes)
         claim_affinity(task)
+        # The visit only ends once fewer passes show than before it, so one pass before means none now.
+        if passes.left == 1:
+            return LAST_VISIT
         back_to_map(task)
         return VISITED
     return SKIPPED
@@ -300,9 +304,11 @@ def run(task) -> str:
                 outcome = visit(task, over)
                 if outcome == NO_PASSES:
                     return f"{visits} visits" if visits else "no passes left"
-                if outcome == VISITED:
+                if outcome in (VISITED, LAST_VISIT):
                     visits += 1
                     task.info_set(EXCURSIONS, f"{visits} visits")
+                    if outcome == LAST_VISIT:
+                        return f"{visits} visits"
                 tap(task, NEXT_AREA)
             if visits == before:
                 if over:
