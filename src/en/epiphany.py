@@ -29,6 +29,9 @@ AP_LINES = (re.compile(r"Gain\s*(\d+)\s*AP", re.I), re.compile(r"(\d+)\s*AP\s*(?
             re.compile(r"Reduce\s*Cost\s*of\s*this\s*card\s*by\s*(\d+)", re.I))
 # Where a Divine Epiphany screen names its god, as "Epiphany: Diallos". An ordinary Epiphany screen has no caption there.
 GOD_REGION = (0.3, 0.82, 0.7, 0.95)
+# The title of every variant screen, "Choose Epiphany Effect." as `ocr.po` rewrites it, and where it stands. A combatant pick has the same
+# words at the bottom.
+TITLE, TITLE_REGION = "请选择获得", (0.40, 0.02, 0.60, 0.17)
 # How long after a variant tap the screen is left to answer. The result or the Faint Memory notice took 0.9-2.5s to draw, and a
 # second tap in that gap lands above the notice and dismisses it.
 TAP_SETTLE_SECONDS = 3.0
@@ -37,8 +40,13 @@ TAPPED_AT = "_epiphany_variant_tapped_at"
 # The longest one screen's variants are waited on to finish dealing in, after which they go as read. Read as none, that leaves the screen
 # to upstream's Skip, which keeps the card's old Epiphany.
 MAX_DEAL_SECONDS = 8.0
-# A gap between two reads longer than this makes the second a new screen. Reads come about a second apart while one is waited on.
-NEW_SCREEN_SECONDS = 3.0
+# How long a screen that never drew its variants is left before the middle one's place is tapped. The variants are there and take the tap.
+# Past `MAX_DEAL_SECONDS`, so upstream's Skip has had its turn on a screen that carries one.
+BLANK_SECONDS = 15.0
+MIDDLE_VARIANT = (0.500, 0.500)
+# A gap between two reads longer than this makes the second a new screen. Reads come about a second apart while one is waited on, and up to
+# 4.4 apart on a blank one, where every other handler gets a look too.
+NEW_SCREEN_SECONDS = 7.0
 # The task attribute holding the `Offer` being waited on.
 DEALING = "_epiphany_offer_dealing"
 # The switch, added fork-side under Meditation's own. Off, the first offer is final.
@@ -290,6 +298,12 @@ def choosing_variant(handler, utils):
                 # Upstream gives up on an empty offer, and the claim below keeps Skip from pressing in the meantime.
                 dealing = True
                 return []
+            offer = getattr(task, DEALING, None)
+            if not offered and offer is not None and time.monotonic() - offer.first >= BLANK_SECONDS:
+                logger.info("the Epiphany screen never drew its variants, so the middle one is tapped unseen")
+                handle_view_original(task, *MIDDLE_VARIANT)
+                dealing = True
+                return []
             for reason, outranks in ((f"{god}'s Divine Epiphany", lambda card: divine(card, god)), ("pinned", lambda card: card.get("pinned"))):
                 ahead = [card for card in offered if outranks(card)]
                 if ahead:
@@ -312,7 +326,10 @@ def choosing_variant(handler, utils):
             tap(task_, x, y)
 
         with standing_in(utils, recognize_cards=ranked_offer, random=FirstBest(utils.random), _move_and_click=handle_view_original):
-            return handler(task) or dealing
+            if handler(task) or dealing:
+                return True
+        # Upstream knows the screen by its corner button, which the dealing cards' flash can garble. Unclaimed, Skip would throw the offer away.
+        return text_in_region(task, TITLE, TITLE_REGION) is not None and not dealt(task, 0)
 
     return wrapped
 

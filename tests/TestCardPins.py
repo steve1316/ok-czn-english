@@ -430,13 +430,14 @@ class TestEpiphanyVariant(unittest.TestCase):
         """
         return types.SimpleNamespace(log_info=lambda message: None, all_texts=list(screen), width=WIDTH, height=HEIGHT)
 
-    def pick(self, offers, screen=(), task=None):
+    def pick(self, offers, screen=(), task=None, gap=1):
         """Run real upstream `handle_view_original` through `choosing_variant`, so this breaks if it stops reading through `recognize_cards`.
 
         Args:
             offers: The card dicts the recognizer returns, one list per frame. Frames run a second apart, like the mode's trigger interval.
             screen: The other OCR boxes on the screen, such as a god's caption.
             task: The task an earlier call ran on, to carry on from it. A new one when None.
+            gap: Seconds between two frames.
 
         Returns:
             The x of every card tapped, and whether each frame was claimed.
@@ -451,7 +452,7 @@ class TestEpiphanyVariant(unittest.TestCase):
                 mock.patch.object(epiphany.time, "monotonic", lambda: self.clock[0]):
             for _ in offers:
                 claims.append(epiphany.choosing_variant(utils.handle_view_original, utils)(task))
-                self.clock[0] += 1
+                self.clock[0] += gap
         return clicks, claims
 
     def test_a_divine_variant_beats_a_pin_and_the_most_ap_beats_a_random_pick(self):
@@ -487,6 +488,13 @@ class TestEpiphanyVariant(unittest.TestCase):
         self.clock[0] += 60
         card = {"name": "Ignition Slash", "description": "", "pinned": False, "x": 0.2, "y": 0.3}
         self.assertEqual(([], [True]), self.pick([[card]], task=task))
+
+    def test_a_screen_that_never_draws_has_its_middle_variant_tapped_however_slow_the_reads(self):
+        # Live, the reads of a blank screen came 3 to 4.4 seconds apart. Each counted as a new screen, so the tap never came and the run froze.
+        for gap in (1, 4.4):
+            with self.subTest(gap=gap):
+                frames = int(epiphany.BLANK_SECONDS / gap) + 2
+                self.assertEqual([epiphany.MIDDLE_VARIANT[0]], self.pick([[]] * frames, task=self.screen_task(), gap=gap)[0])
 
 if __name__ == "__main__":
     unittest.main()
