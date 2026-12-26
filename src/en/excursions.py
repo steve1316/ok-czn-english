@@ -30,6 +30,8 @@ from src.en.excursion_map import choose
 from src.en.excursion_map import people
 from src.en.excursion_map import Person
 from src.en.excursion_map import TARGET
+from src.en.hide_notice import handle_hide_notice
+from src.en.hide_notice import SKIP_STORY
 from src.en.overrides import EXCURSIONS
 from src.en.screen import centre_of
 from src.en.screen import frame_of
@@ -61,10 +63,16 @@ BONUS = "Affinity Bonus"
 CLAIM_ALL = (0.790, 0.870)
 CLAIM_ALL_FILL = (0.710, 0.850, 0.755, 0.890)
 BONUS_CLOSE = (0.844, 0.092)
+# The Excursion Collection card, the orange "N" on its corner while it has something new, and the title and X of the panel it opens.
+COLLECTION_CARD = (0.569, 0.800)
+COLLECTION_NEW = (0.617, 0.705, 0.636, 0.739)
+COLLECTION = "Excursion Collection"
+COLLECTION_TITLE = (0.53, 0.07, 0.72, 0.13)
+COLLECTION_CLOSE = (0.945, 0.100)
+# The least orange share of that corner that means the "N" is there. Measured 0.44 with it and 0.000 without.
+MIN_NEW = 0.2
 # What the dialog behind the button says when it takes a pass, and the word it has when it would take Crystals.
 ONE_PASS = "1 Communication Pass will be consumed"
-# What Skip on the scene's bar asks, unless "Do not show until next login" was ticked before. Its question sits where replies are drawn.
-SKIP_STORY = "Do you want to skip this story"
 CRYSTALS = "Crystal"
 # The report after the scene, which a tap anywhere moves past.
 REPORT = "Excursion Report"
@@ -188,6 +196,30 @@ def claim_affinity(task) -> None:
     wait_text(task, (SPEND,), SPEND_CAPTION)
 
 
+def clear_new(task) -> None:
+    """Open and close the Excursion Collection when it has the orange "N", which is all it takes to clear it.
+
+    Args:
+        task: The running task, on the Excursion screen.
+
+    Raises:
+        JobFailed: If the Excursion screen does not come back.
+    """
+    if not pressable(task, COLLECTION_NEW, minimum=MIN_NEW):
+        return
+    tap(task, COLLECTION_CARD)
+    if seek_text(task, (COLLECTION,), COLLECTION_TITLE) is None:
+        task.log_info(f"Excursions: the card did not open {COLLECTION}: {[box.name for box in task.all_texts]}")
+        return
+    for _ in looks(task, READ_LIMIT):
+        if text_in_region(task, COLLECTION, COLLECTION_TITLE) is None:
+            break
+        # Still up after a tap means it was sliding in and missed it.
+        tap(task, COLLECTION_CLOSE)
+    wait_text(task, (SPEND,), SPEND_CAPTION)
+    task.log_info(f"Excursions: cleared the N on {COLLECTION}")
+
+
 def play_scene(task, passes: Count) -> None:
     """Confirm the one-pass dialog on screen, then get through the scene, the report and the rewards, back to the Excursion screen.
 
@@ -201,7 +233,11 @@ def play_scene(task, passes: Count) -> None:
     unknown = 0
     for _ in looks(task, SCENE_LIMIT):
         confirm = text_in_region(task, "Confirm", EVERYWHERE)
-        if confirm is not None and any(text_in_region(task, question, EVERYWHERE) for question in (ONE_PASS, SKIP_STORY)):
+        # Skip's question sits where replies are drawn, so it is answered before those are looked for.
+        skipping = text_in_region(task, SKIP_STORY, EVERYWHERE) is not None
+        if skipping and handle_hide_notice(task):
+            continue
+        if confirm is not None and (skipping or text_in_region(task, ONE_PASS, EVERYWHERE)):
             # Still up after a tap means the game missed it, and no pass is gone yet.
             tap_box(task, confirm)
             continue
@@ -252,6 +288,7 @@ def visit(task, over: bool) -> str:
                 back_to_map(task)
             continue
         claim_affinity(task)
+        clear_new(task)
         passes = passes_left(task)
         if passes.left == 0:
             return NO_PASSES
@@ -273,6 +310,7 @@ def visit(task, over: bool) -> str:
             continue
         play_scene(task, passes)
         claim_affinity(task)
+        clear_new(task)
         # The visit only ends once fewer passes show than before it, so one pass before means none now.
         if passes.left == 1:
             return LAST_VISIT

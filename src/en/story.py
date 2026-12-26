@@ -51,6 +51,10 @@ AFTER_TAP = 1
 FAST_FORWARD_RETRY = 30
 # Set on the task: when Fast-Forward was last tapped.
 FAST_FORWARD_TAPPED = "_en_fast_forward_tapped"
+# How long Skip stops waiting for Auto after tapping it, so a scene that will not let it turn on is still skipped.
+AUTO_RETRY = 30
+# Set on the task: when Skip last tapped Auto.
+AUTO_TAPPED = "_en_auto_before_skip_tapped"
 # The Team Formation title, and the level label every filled slot shows under its combatant.
 TEAM_TITLE = "主战员配置"
 LEVEL_LABEL = "等级"
@@ -131,17 +135,22 @@ def tap(task, point):
 
 
 def handle_skip_story(task):
-    """Press Skip on the dialogue bar. The confirmation it raises is left to `handle_center_confirm`.
+    """Press Skip on the dialogue bar once Fast-Forward and Auto are on. The confirmation it raises is left to `handle_center_confirm`.
 
     Args:
         task: The running task, whose `frame` holds the current capture.
 
     Returns:
-        True when Skip was pressed, which claims the frame.
+        True when Skip, or a button that has to be on before it, was pressed, which claims the frame.
     """
     point = find_icon(frame_of(task), SKIP_IMAGE, SKIP_MATCH)
     if point is None:
         return False
+    if handle_fast_forward(task):
+        return True
+    if time.monotonic() - getattr(task, AUTO_TAPPED, float("-inf")) >= AUTO_RETRY and handle_auto_chat(task):
+        setattr(task, AUTO_TAPPED, time.monotonic())
+        return True
     task.log_info("dialogue bar showing, pressing Skip")
     tap(task, point)
     return True

@@ -410,12 +410,9 @@ class TestStoryBar(unittest.TestCase):
     def test_skip_is_pressed_and_auto_only_turned_on(self):
         """Story pressed nothing once the bar was redrawn, and a lit Auto tapped again would switch itself back off.
 
-        The tinted and dark crops are scenes a run played through without skipping, where Skip scored 0.85 and 0.80.
+        The dark crop is a scene a run played through without skipping, where Skip scored 0.80.
         """
         cases = (
-            ("story_bar_off", handle_skip_story, SKIP_CENTRE),
-            ("story_bar_on", handle_skip_story, SKIP_CENTRE),
-            ("story_bar_tinted", handle_skip_story, SKIP_CENTRE),
             ("story_bar_dark", handle_skip_story, SKIP_CENTRE),
             ("story_bar_off", handle_auto_chat, AUTO_CENTRE),
             ("story_bar_on", handle_auto_chat, None),
@@ -430,6 +427,19 @@ class TestStoryBar(unittest.TestCase):
                 for x, y in task.taps:
                     self.assertAlmostEqual(centre[0], x, delta=0.005)
                     self.assertAlmostEqual(centre[1], y, delta=0.005)
+
+    def test_skip_waits_for_fast_forward_and_auto(self):
+        # The bar never changes here, as when a scene will not let them turn on, and Skip is still pressed after one try at each.
+        for crop, before in (("story_bar_off", [FAST_FORWARD_CENTRE, AUTO_CENTRE]), ("story_bar_on", [FAST_FORWARD_CENTRE]),
+                             ("story_bar_tinted", [FAST_FORWARD_CENTRE]), ("story_bar_dark", [])):
+            with self.subTest(crop=crop):
+                task = FakeTask([], with_bar(crop))
+                expected = [*before, SKIP_CENTRE]
+                for _ in expected:
+                    self.assertTrue(handle_skip_story(task))
+                self.assertEqual(len(expected), len(task.taps))
+                for (x, _), (centre_x, _) in zip(task.taps, expected):
+                    self.assertAlmostEqual(centre_x, x, delta=0.005)
 
     def test_a_battle_only_has_auto_turned_on_when_it_is_off(self):
         # Upstream reads Auto off a pixel the new bar leaves black, so no battle had Auto turned on.
