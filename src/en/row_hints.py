@@ -21,7 +21,7 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import theme
 
 from src.en.etched_memory import ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
-from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, REGULAR_CHAOS, SLOTS, TOOLTIPS, TRAINING, ZERO_SYSTEM
+from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EXTRACT_ALL, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, REGULAR_CHAOS, SLOTS, TOOLTIPS, TRAINING, ZERO_SYSTEM
 from src.en.refills import refill_warning
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE
 from src.en.rest import SHOP_SETTING
@@ -86,9 +86,9 @@ RULES = {
     OBJECTIVE_REWARDS: Rule(POLICY_OFFICE, operator.not_),
     BUY_CARDS: Rule(SHOP_SETTING, operator.not_),
     PAID_THRESHOLD: Rule(SHOP_SETTING, operator.not_),
-    "装备1号位优先级": Rule(EXTRACT_SPARE, bool),
-    "装备2号位优先级": Rule(EXTRACT_SPARE, bool),
-    "装备3号位优先级": Rule(EXTRACT_SPARE, bool),
+    "装备1号位优先级": Rule(EXTRACT_SPARE, partial(operator.eq, EXTRACT_ALL)),
+    "装备2号位优先级": Rule(EXTRACT_SPARE, partial(operator.eq, EXTRACT_ALL)),
+    "装备3号位优先级": Rule(EXTRACT_SPARE, partial(operator.eq, EXTRACT_ALL)),
     MODIFIER_BLACKLIST: Rule(REOBSERVE, operator.not_),
     "刷空档": Rule("刷初始卡牌", bool),
     TAKE_MONSTER_REWARDS: Rule("卡牌奖励优先级", bool),

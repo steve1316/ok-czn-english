@@ -63,6 +63,8 @@ CHAOS_MAP = "Regular Chaos Map"
 CHAOS_MAPS = ("The Blue Pot", "Twin Star's Shadow", "City of Mist", "Swamp of Judgment", "The Foretold Ruin")
 # Extract every non-Mythic piece for Credits instead of equipping it. Here rather than in `src/en/equipment.py`, which imports this module.
 EXTRACT_SPARE = "Extract Spare Equipment"
+# What it extracts besides `OFF`: the pieces no Equipment Slot list names, or every piece. A Mythic is kept either way.
+EXTRACT_UNLISTED, EXTRACT_ALL = "Unlisted", "Everything"
 # The Lv.80 Risk Modifiers to turn on before each Sortie run. Here rather than in `src/en/sortie_loop.py`, which imports this module.
 RISK_PICKS = "Risk Modifiers"
 # The Sortie tier to start each run on, stepped to from whatever the lobby shows. `KEEP_LEVEL` leaves the lobby's tier alone.
@@ -92,7 +94,7 @@ REFILLS = "Aether Refills"
 OFF, HIGHEST = "Off", "Highest"
 # Fork settings added right under the upstream row they belong with, as `(key, default, anchor)`. Both modes declare the first two anchors.
 # Only Sortie declares Blocked Combatants and Combatant Priority, which keeps the rest off Chaos.
-ADDED_UNDER = ((TAKE_MONSTER_REWARDS, True, "卡牌奖励优先级"), (EXTRACT_SPARE, False, "装备3号位优先级"), (SORTIE_LEVEL, KEEP_LEVEL, "拉黑主战员"), (HARDCORE, False, SORTIE_LEVEL),
+ADDED_UNDER = ((TAKE_MONSTER_REWARDS, True, "卡牌奖励优先级"), (EXTRACT_SPARE, OFF, "装备3号位优先级"), (SORTIE_LEVEL, KEEP_LEVEL, "拉黑主战员"), (HARDCORE, False, SORTIE_LEVEL),
                (RISK_PICKS, [], HARDCORE), (DRAFTED_COMBATANT, AUTO_DRAFT, "主战员优先级"))
 # List settings the user picks from, keyed by config name -> the roster it draws on.
 # Two rules decide whether a setting can become a pick-list. The value must be compared against OCR text - card,
@@ -187,7 +189,7 @@ DESCRIPTIONS = {
     SHOP_SETTING: "Visit the Dellang Shop when a Safe Zone offers one.",
     BUY_CARDS: "Let the Dellang Shop buy cards. Turn it off to spend Credits only on card removals and equipment.",
     TAKE_MONSTER_REWARDS: "Take Monster Cards from a battle's card reward. Turn it off to skip them.",
-    EXTRACT_SPARE: "Extract every piece of equipment for Credits instead of equipping it, except a Mythic.",
+    EXTRACT_SPARE: "Extract equipment for Credits instead of equipping it, except Mythics. Pick Unlisted to still equip the pieces in your Equipment Slot lists.",
     MEDITATE: "At a Safe Zone, pay for Meditation to re-roll the Epiphany on a card your build preset pinned.",
     "只打第一层": "Leave after the first floor instead of running the whole map.",
     GARDEN_CAFE: "Order the free daily drink at Ark City's Garden Cafe.",
@@ -224,7 +226,8 @@ TOOLTIPS = {
     PAID_THRESHOLD: "-1 never pays, and 0 pays whenever the price is affordable.",
     SHOP_SETTING: "It pays to remove a card first, up to five a run, then buys from your Card Reward Priority and Equipment Slot lists.",
     TAKE_MONSTER_REWARDS: "Only applies while Card Reward Priority is empty, since a list you fill in is used as written.",
-    EXTRACT_SPARE: "The Equipment Slot lists are ignored and the Dellang Shop buys no equipment while this is on.",
+    EXTRACT_SPARE: "With Unlisted, the Dellang Shop only buys pieces in your lists, and a slot with an empty list only gets Mythics."
+                   " With Everything, your lists are ignored and the shop buys no equipment.",
     MEDITATE: f"Only with HP at {MIN_HP_PERCENT}% or more and every combatant under {MAX_STRESS:.0%} Stress. With no pinned card, or this off,"
               " the run rests.",
     CAFE_ORDER: "For Here goes over the Aether cap, so nothing is lost. To Go falls back to it once you hold all the bottles you can.",
@@ -321,6 +324,8 @@ def reshape(task):
         if anchor in task.default_config:
             task.default_config[key] = default
             place_under(task.default_config, key, anchor)
+    if EXTRACT_SPARE in task.default_config:
+        task.config_type[EXTRACT_SPARE] = {"type": "drop_down", "options": [OFF, EXTRACT_UNLISTED, EXTRACT_ALL]}
     if RISK_PICKS in task.default_config:
         task.config_type[SORTIE_LEVEL] = {"type": "drop_down", "options": LEVEL_OPTIONS}
         task.config_type[RISK_PICKS] = {"type": "drop_down", "options_available": list(RISK_MODIFIERS)}
@@ -373,7 +378,7 @@ def reshape(task):
 
 
 def migrate_saved_config(task):
-    """Drop settings saved before this fork re-shaped them, once, and carry a renamed setting's value across.
+    """Drop settings saved before this fork re-shaped them, once, and carry a renamed or re-typed setting's value across.
 
     A config written against upstream's defaults holds Chinese card and combatant names that can never match
     English OCR, so it has to be re-seeded. This runs before `Config` is built, editing the file the same way
@@ -390,8 +395,12 @@ def migrate_saved_config(task):
     renamed = [old for old in RENAMED if old in data]
     for old in renamed:
         data.setdefault(RENAMED[old], data.pop(old))
+    # This was a switch before it was a drop-down, and `Config` re-seeds a value of the wrong type.
+    switched = isinstance(data.get(EXTRACT_SPARE), bool)
+    if switched:
+        data[EXTRACT_SPARE] = EXTRACT_ALL if data[EXTRACT_SPARE] else OFF
     stale = data.get(VERSION_KEY) != SETTINGS_VERSION
-    if not (renamed or stale):
+    if not (renamed or switched or stale):
         return
 
     dropped = [key for key in MANAGED_KEYS if key in data and key not in KEEPS_CHINESE] if stale else []

@@ -749,6 +749,13 @@ class TestMigration(unittest.TestCase):
                 self.assertNotIn(shop.OLD_BUY_CARDS, result)
                 self.assertIs(False, result[shop.BUY_CARDS])
 
+    def test_the_extract_switch_becomes_its_drop_down_value(self):
+        """`Config` re-seeds a value of the wrong type, so a switch that was on would come back as `Off`."""
+        for switch, option in ((True, overrides.EXTRACT_ALL), (False, overrides.OFF)):
+            with self.subTest(switch):
+                saved = {overrides.VERSION_KEY: overrides.SETTINGS_VERSION, overrides.EXTRACT_SPARE: switch}
+                self.assertEqual(option, self.run_migration(saved)[overrides.EXTRACT_SPARE])
+
 
 class TestPicker(unittest.TestCase):
     """Which rosters get the virtualized option list. How it behaves is covered by `TestOptionPicker`."""
