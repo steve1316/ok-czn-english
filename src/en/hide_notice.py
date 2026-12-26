@@ -1,4 +1,4 @@
-"""Tick the opt-out on popups that offer to stay hidden for a week or for the day.
+"""Tick the opt-out on popups that offer to stay hidden for a week, for the day, or until the next login when skipping a story.
 
 Upstream only presses Confirm on them, so the same notices come back on every run or every card. Global puts a checkbox on the popup, which
 is ticked here and the Confirm press is left to the handlers that already do it.
@@ -14,8 +14,10 @@ from src.en.screen import text_in_region
 logger = Logger.get_logger(__name__)
 
 # The checkbox captions, "Don't see for a week" and "Do not show again for today.", cut no shorter so a line of dialogue does not match.
-# "Do not show until next login" stays out, since `battle.py` reads the end-of-turn warning carrying it.
 CAPTIONS = ("see for a week", "show again for today")
+# The caption that is only ticked beside the question Skip asks, since `battle.py` reads the end-of-turn warning that carries it too.
+UNTIL_LOGIN = "show until next login"
+SKIP_STORY = "Do you want to skip this story"
 # The whole screen, as (x1, y1, x2, y2). Popups differ in height, so the caption has no one place.
 ANYWHERE = (0.0, 0.0, 1.0, 1.0)
 # How long the popup gets to finish opening before the box is tapped. A tap that lands while it opens can dismiss it.
@@ -37,7 +39,8 @@ def handle_hide_notice(task):
     Returns:
         True when it ticked the box, so Confirm is pressed on a later frame.
     """
-    caption = next((box for text in CAPTIONS if (box := text_in_region(task, text, ANYWHERE))), None)
+    captions = (*CAPTIONS, UNTIL_LOGIN) if text_in_region(task, SKIP_STORY, ANYWHERE) else CAPTIONS
+    caption = next((box for text in captions if (box := text_in_region(task, text, ANYWHERE))), None)
     if caption is None or time.monotonic() - getattr(task, TICKED, float("-inf")) < RETRY:
         return False
     logger.info(f"the popup offers to stay hidden, so that is ticked: {caption.name}")

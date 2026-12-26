@@ -149,7 +149,7 @@ class TestLaps(unittest.TestCase):
 
 class TestVisit(unittest.TestCase):
 
-    def visit(self, dialog, level="19", misses=0, opens=True, last=False, reward=False, asks_skip=False):
+    def visit(self, dialog, level="19", misses=0, opens=True, last=False, reward=False, asks_skip=False, new=False):
         """Visit the one person on a map, through a scene that asks for a reply.
 
         Args:
@@ -160,6 +160,7 @@ class TestVisit(unittest.TestCase):
             last: Whether the visit takes the last pass, whose 0 only a close-up shows.
             reward: Whether the visit reaches a level whose reward then waits behind the heart.
             asks_skip: Whether the scene asks before it is skipped.
+            new: Whether the visit leaves the orange "N" on the Excursion Collection.
 
         Returns:
             A `(game, outcome)` pair, the outcome being what `visit` returned.
@@ -179,7 +180,8 @@ class TestVisit(unittest.TestCase):
             # Nobody has seen this one live, so it stands for any screen the job does not know.
             "level up": ([("Affinity Level 20", 0.200, 0.700)], [(daily_screens.CLOSE, "items")]),
             "items": ([("Items Obtained", 0.502, 0.378), ("Tap to close the window.", 0.501, 0.935)], [(daily_screens.CLOSE, "done")]),
-            "done": ([*excursion, ("/6" if last else "5/6", 0.935, 0.887)], [(daily_screens.BACK, "map"), (excursions.HEART, "bonus")]),
+            "done": ([*excursion, ("/6" if last else "5/6", 0.935, 0.887)], [(daily_screens.BACK, "map"), (excursions.HEART, "bonus"), (excursions.COLLECTION_CARD, "collection")]),
+            "collection": ([("Excursion Collection", 0.625, 0.100)], [(excursions.COLLECTION_CLOSE, "finished")]),
             "bonus": ([("Affinity Bonus", 0.220, 0.097), ("Claim All", 0.791, 0.869)], [(excursions.CLAIM_ALL, "claimed")]),
             "claimed": ([("Items Obtained", 0.502, 0.378), ("Tap to close the window.", 0.501, 0.935)], [(daily_screens.CLOSE, "empty bonus")]),
             "empty bonus": ([("Affinity Bonus", 0.220, 0.097), ("Claim All", 0.791, 0.869)], [(excursions.BONUS_CLOSE, "finished")]),
@@ -190,7 +192,8 @@ class TestVisit(unittest.TestCase):
             screens[f"dialog {taps}"] = question, [(CANCEL, "excursion"), (CONFIRM, after)]
         game = FakeGame(screens, "map")
         game.close_ups["done"] = [("0/6", 0.935, 0.887)]
-        with (mock.patch.object(daily_screens, "time", game), mock.patch.object(excursions, "pressable", return_value=True),
+        with (mock.patch.object(daily_screens, "time", game), 
+              mock.patch.object(excursions, "pressable", lambda task, region, **_: region != excursions.COLLECTION_NEW or new and task.screen == "done"),
               mock.patch.object(excursions, "mark_shows", lambda task, region: reward and task.screen == "done"),
               mock.patch.object(excursions, "people", side_effect=lambda task: [Person(19, person)])):
             return game, excursions.visit(game, False)
@@ -207,6 +210,14 @@ class TestVisit(unittest.TestCase):
         game, outcome = self.visit("1 Communication Pass will be consumed.", reward=True)
         self.assertEqual((excursions.VISITED, "map"), (outcome, game.screen))
         self.assertIn(("bonus", excursions.CLAIM_ALL), game.taps)
+
+    def test_the_collection_is_opened_only_for_its_n(self):
+        # Opening it is all that clears the "N", and doing so after every visit would waste a trip.
+        for new in (False, True):
+            with self.subTest(new=new):
+                game, outcome = self.visit("1 Communication Pass will be consumed.", new=new)
+                self.assertEqual((excursions.VISITED, "map"), (outcome, game.screen))
+                self.assertEqual(new, ("collection", excursions.COLLECTION_CLOSE) in game.taps)
 
     def test_the_last_pass_ends_the_visit_at_once(self):
         # Waiting for a number that never reads takes 3 minutes and then fails the job.
