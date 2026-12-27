@@ -57,6 +57,10 @@ class KitchenPage:
     def sleep(self, seconds):
         """Wait for nothing."""
 
+    def swipe_relative(self, from_x, from_y, to_x, to_y, duration, settle_time):
+        """Move the list down for a swipe up, and up for a swipe down."""
+        self.top = max(0, min(len(self.listed()) - SHOWN, self.top + (STEP if to_y < from_y else -STEP)))
+
     def click_box(self, target):
         """Press the bookmark button, or select a recipe."""
         if target != craft_dish.BOOKMARK:
@@ -101,11 +105,6 @@ def read_text(page, needle, region):
     return needle
 
 
-def scroll(page, utils, region, notches, name):
-    """Stand in for `scroll_list`."""
-    page.top = max(0, min(len(page.listed()) - SHOWN, page.top + (STEP if notches < 0 else -STEP)))
-
-
 class TestCraftDish(unittest.TestCase):
 
     def cook(self, page):
@@ -117,7 +116,7 @@ class TestCraftDish(unittest.TestCase):
         Returns:
             What was pressed, in order, as `(button, recipe)` pairs.
         """
-        with standing_in(craft_dish, text_in_region=read_text, scroll_list=scroll, loaded=lambda name: None, recipe_in=lambda task, region: task.selected,
+        with standing_in(craft_dish, text_in_region=read_text, loaded=lambda name: None, recipe_in=lambda task, region: task.selected,
                          rows_of=lambda task: [craft_dish.Row(name, name, name in task.learned) for name in task.listed()[task.top:task.top + SHOWN]],
                          number_in=lambda task, region: task.data if region == craft_dish.DATA_REGION else 0, frame_of=lambda task: task,
                          is_cream=lambda task, x, y: task.button() == craft_dish.ACQUIRE or task.can_cook(), is_short=lambda task, region: not task.can_cook(),

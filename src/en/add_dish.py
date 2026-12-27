@@ -9,7 +9,7 @@ import numpy as np
 from ok import Logger
 
 from src.en.handlers import insert_before, loaded, register
-from src.en.recipes import (CONFIRM_BUTTON, CONFIRM_SPOT, DISH_SLOTS, EACH, RECIPES, SKIP_BUTTON, WEAK, grade_at, is_cream, is_orange, kitchen_of,
+from src.en.recipes import (CONFIRM_BUTTON, CONFIRM_SPOT, DISH_SLOTS, EACH, RECIPES, SKIP_BUTTON, WEAK, grade_at, has_pin, is_cream, is_orange, kitchen_of,
                             recipe_in, worth_of)
 from src.en.reobserve import number_in
 from src.en.screen import colour_share, frame_of, patch_of, text_in_region
@@ -29,6 +29,13 @@ ROW_X, ROW_DROP = 0.540, 0.020
 COUNT_X, COUNT_DROP = (0.608, 0.637), (0.030, 0.065)
 # Where upstream looks for the farmed combatant's portrait on a page with these rows.
 PORTRAITS = (0.484, 0.169, 0.652, 0.858)
+# A build preset's pin beside a row, its middle and how far above the row's caption it sits.
+PIN_X, PIN_RISE = 0.894, 0.112
+# The selected row's left edge, the half height of it that is sampled and how much of it the orange border covers.
+SELECTED_X, SELECTED_REACH, SELECTED_SHARE = (0.423, 0.430), 0.06, 0.25
+SELECTED = np.array((8, 60, 140), np.uint8), np.array((35, 255, 255), np.uint8)
+# The notice a combatant gets who holds the dish at this grade or better, and where it shows.
+REFUSED, REFUSED_REGION = "higher grade", (0.30, 0.24, 0.72, 0.31)
 # The button reads Change instead of Confirm for a combatant who is full, and is orange either way.
 CONFIRM, CHANGE, BUTTON_REGION = "确认", "change", (0.84, 0.90, 0.98, 0.96)
 # The Replace Dish popup: its title, how high the dish names sit, the two held dishes and the new one, and its buttons.
@@ -43,8 +50,8 @@ OUTLINE_LOW, OUTLINE_HIGH = np.array((45, 60, 150), dtype=np.uint8), np.array((8
 OUTLINE_SHARE = 0.1
 # How many times a held dish is tapped, or an unread popup looked at, before the popup is cancelled.
 REPLACE_TRIES = 3
-# Seconds without seeing either page after which it counts as a new dish. Taps on them are a second or two apart, and cooking the next takes over 5.
-FORGET = 4
+# Every way off the page clears the progress itself. A round with the Replace Dish popup takes over 5 seconds, so this is well above that.
+FORGET = 30
 PROGRESS = "_en_add_dish_progress"
 
 _patched = False
@@ -59,6 +66,10 @@ class Progress:
         self.order = None
         # True when every combatant held two dishes as the page opened, so there is no free slot to look for.
         self.packed = False
+        # The rows whose build pinned this dish and who can still take it.
+        self.pinned = []
+        # The dish on offer and its grade, read as the page opens since the refusal notice covers its name.
+        self.dish = self.grade = None
         # The row tapped last whose answer has not been read, and the rows already asked.
         self.tapped, self.asked = None, set()
         # The rows that answered Change, in order, and the ones whose Replace Dish popup was opened.
@@ -142,6 +153,20 @@ def given_up(held, dish):
     return float("inf") if len(held) < EACH or None in worths else min(worths)
 
 
+def is_selected(frame, row):
+    """Say whether a combatant's row is the highlighted one.
+
+    Args:
+        frame: The Add Dish page's frame.
+        row: The combatant's row.
+
+    Returns:
+        True when the row has the selection's border.
+    """
+    region = (SELECTED_X[0], ROWS[row] - SELECTED_REACH, SELECTED_X[1], ROWS[row] + SELECTED_REACH)
+    return colour_share(patch_of(frame, region), *SELECTED) >= SELECTED_SHARE
+
+
 def handle_add_dish(task):
     """Give the dish to the first combatant who can take it.
 
@@ -162,26 +187,37 @@ def handle_add_dish(task):
         # Counted here as well as in `give`, since a dish that is swapped in or sold is never given, and a restarted bot starts from 0.
         kitchen = kitchen_of(task)
         counts = [dish_count(task, row) for row in range(len(ROWS))]
-        dish = recipe_in(task, DISH_REGION)
-        kitchen.dishes, new = sum(counts), kitchen.gain(dish, grade_at(frame_of(task), *DISH_NAME))
+        progress.dish, progress.grade = dish, grade = recipe_in(task, DISH_REGION), grade_at(frame_of(task), *DISH_NAME)
+        kitchen.dishes, new = sum(counts), kitchen.gain(dish, grade)
         progress.packed = all(count >= EACH for count in counts)
-        # A free slot is tried before a swap, the swap that loses least comes first, and a combatant known to hold nothing lower is not asked.
-        progress.order.sort(key=lambda row: given_up(kitchen.held.get(row, {}), dish) if counts[row] >= EACH else -1)
-        progress.order = [row for row in progress.order if counts[row] < EACH or can_improve(kitchen.held.get(row, {}), new)]
-        if kitchen.dishes >= DISH_SLOTS and new is not None and new <= max(kitchen.lowest(), WEAK):
+        pinned = [row for row in range(len(ROWS)) if has_pin(frame_of(task), PIN_X, ROWS[row] - PIN_RISE)]
+        if dish is not None:
+            kitchen.pinners[dish] = set(pinned)
+            if pinned:
+                kitchen.pinned.add(dish)
+        progress.pinned = [row for row in pinned if dish is not None and kitchen.can_take_pinned(dish, row)]
+        # Whoever pinned the dish is asked first. Then a free slot is tried before a swap, the swap that loses least comes first, and a
+        # combatant known to hold nothing lower is not asked.
+        progress.order.sort(key=lambda row: (row not in progress.pinned, given_up(kitchen.held.get(row, {}), dish) if counts[row] >= EACH else -1))
+        progress.order = [row for row in progress.order if row in progress.pinned or counts[row] < EACH or can_improve(kitchen.held.get(row, {}), new)]
+        if not progress.pinned and kitchen.dishes >= DISH_SLOTS and new is not None and new <= max(kitchen.lowest(), WEAK):
             logger.info("the team is full and holds nothing weaker than the dish, so it is sold")
             setattr(task, PROGRESS, None)
             task.click_relative(*SKIP_BUTTON)
             task.sleep(1)
             return True
     row, progress.tapped = progress.tapped, None
-    lit = is_orange(task, *CONFIRM_SPOT)
-    if row is not None and lit and text_in_region(task, CONFIRM, BUTTON_REGION):
+    selected = row is not None and is_selected(frame_of(task), row)
+    if row is not None and not selected and text_in_region(task, REFUSED, REFUSED_REGION):
+        note_refused(task, row, progress)
+    # A combatant who cannot take the dish leaves the one before highlighted, button and all, which is not their answer.
+    lit = selected and is_orange(task, *CONFIRM_SPOT)
+    if lit and text_in_region(task, CONFIRM, BUTTON_REGION):
         give(task, row)
         return True
-    if row is not None and lit and text_in_region(task, CHANGE, BUTTON_REGION):
+    if lit and text_in_region(task, CHANGE, BUTTON_REGION):
         # With no free slot anywhere, the first Change is pressed instead of asking the others.
-        if progress.packed or row in progress.full:
+        if progress.packed or row in progress.full or row in progress.pinned:
             held, dish = kitchen_of(task).held.get(row, {}), recipe_in(task, DISH_REGION)
             if dish in held:
                 # A dish they already hold is swapped at once, without the Replace Dish popup.
@@ -230,6 +266,21 @@ def note_held(task, row):
         kitchen_of(task).held.setdefault(row, {}).setdefault(dish, None)
 
 
+def note_refused(task, row, progress):
+    """Record that a combatant already holds the dish on offer, at its grade or better.
+
+    Args:
+        task: The running task, on the Add Dish page with the refusal showing.
+        row: The refused combatant's row.
+        progress: This page's `Progress`, for the dish and grade on offer.
+    """
+    if progress.dish is None:
+        return
+    held = kitchen_of(task).held.setdefault(row, {})
+    held[progress.dish] = max((grade for grade in (held.get(progress.dish), progress.grade) if grade is not None), default=None)
+    logger.info(f"combatant {row + 1} already holds {progress.dish}")
+
+
 def give(task, row):
     """Confirm the dish for the selected combatant and record it.
 
@@ -267,10 +318,18 @@ def handle_replace_dish(task):
     grade = grade_at(frame, NEW_X, NAME_Y)
     worths, new = [worth_of(name, grade_at(frame, x, NAME_Y)) for name, x in zip(names, HELD_X)], kitchen.gain(dish, grade)
     unread = new is None or None in worths
-    # The only dish of its type is given up for nothing but another of that type.
-    spare = [place for place, name in enumerate(names) if not kitchen.completes(name) or dish is not None and RECIPES[dish].kind == RECIPES[name].kind]
-    lowest = None if unread or not spare else min(spare, key=worths.__getitem__)
-    if progress.tries >= REPLACE_TRIES or not spare or (not unread and new <= worths[lowest]):
+    row = progress.opened[-1] if progress.opened else None
+    wanted = row in progress.pinned
+    # A dish they pinned is never traded for one they did not.
+    spare = [place for place, name in enumerate(names) if kitchen.pinned_by(dish, row) or not kitchen.pinned_by(name, row)]
+    if wanted:
+        # Their pin outranks worth, though the only dish of a type Full Course needs still goes last.
+        unread, lowest = False, min(spare, key=lambda place: (kitchen.completes(names[place]), worths[place] or 0), default=None)
+    else:
+        # The only dish of its type is given up for nothing but another of that type.
+        spare = [place for place in spare if not kitchen.completes(names[place]) or dish is not None and RECIPES[dish].kind == RECIPES[names[place]].kind]
+        lowest = None if unread or not spare else min(spare, key=worths.__getitem__)
+    if progress.tries >= REPLACE_TRIES or not spare or (not wanted and not unread and new <= worths[lowest]):
         logger.info(f"the held {names} are worth {worths} and the new {dish} {new}, so they are kept")
         task.click_relative(*CANCEL)
     elif unread:

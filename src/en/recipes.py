@@ -12,6 +12,7 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
+from src.en.pins import MIN_ORANGE, PIN_HIGH, PIN_LOW
 from src.en.screen import colour_share, frame_of, hsv_of, lines_in, patch_of
 
 
@@ -92,6 +93,8 @@ GRADE_SHARE = 0.10
 MYTHIC = len(GRADES) - 1
 # How much more an ingredient counts for when it goes into a type Full Course still needs, enough to beat any quality.
 COURSE_LEAD = 10
+# The half size of the patch looked at where a build preset's pin is drawn on a dish.
+PIN_REACH = (0.006, 0.010)
 # How far around a dish name's middle its grade is read, as a share of the screen.
 GRADE_REACH = (0.05, 0.012)
 # Half the side of the patch a button's colour is averaged over, as a share of the screen.
@@ -115,12 +118,15 @@ class Kitchen:
         self.learned = {name for name, recipe in RECIPES.items() if recipe.cost == 0}
         # The dishes handed out this run, as row on the Add Dish page -> dish name -> grade.
         self.held = {}
+        # The dishes a build preset pinned, and the Add Dish rows that pinned each one, known once that page showed it.
+        self.pinned, self.pinners = set(), {}
         # How many dishes the team held after the last one was handed out.
         self.dishes = 0
 
     def new_run(self):
-        """Forget the dishes, which a run does not carry over."""
+        """Forget the dishes and pins, which a run does not carry over."""
         self.held = {}
+        self.pinned, self.pinners = set(), {}
         self.dishes = 0
 
     def course_open(self):
@@ -159,21 +165,71 @@ class Kitchen:
             dish: The dish's name in `RECIPES`.
 
         Returns:
-            True when it would.
+            True when it would. Once a build pinned anything, True exactly for a pinned dish that is still owed.
         """
+        if self.pinned:
+            return self.owed(dish)
         rows = [self.held.get(row, {}) for row in range(COMBATANTS)]
         return self.room_for(dish) and any(dish not in row and len(row) < EACH for row in rows)
 
-    def wants(self, dish):
-        """Say whether cooking a dish could help the team.
+    def pinned_by(self, dish, row):
+        """Say whether a combatant's build pinned a dish.
+
+        Args:
+            dish: The dish's name in `RECIPES`, or None when it was not read.
+            row: The combatant's row on the Add Dish page.
+
+        Returns:
+            True when it did.
+        """
+        return row in self.pinners.get(dish, ())
+
+    def can_take_pinned(self, dish, row):
+        """Say whether a combatant who pinned a dish is without it and can still take it.
+
+        Args:
+            dish: The dish's name in `RECIPES`.
+            row: The combatant's row on the Add Dish page.
+
+        Returns:
+            True when they have a free slot, or hold a dish they did not pin.
+        """
+        held = self.held.get(row, {})
+        return dish not in held and (len(held) < EACH or any(not self.pinned_by(other, row) for other in held))
+
+    def owed(self, dish):
+        """Say whether a pinned dish still has to be cooked for someone.
 
         Args:
             dish: The dish's name in `RECIPES`.
 
         Returns:
-            True when it fills a slot, could be a better copy of a held one, or could beat a full team's weakest.
+            True when a pinner can take it. Before the Add Dish page showed who pinned it, True until anyone holds it.
         """
-        if self.fills(dish) or any(row[dish] != MYTHIC for row in self.held.values() if dish in row):
+        if dish not in self.pinned:
+            return False
+        if dish not in self.pinners:
+            return not any(dish in held for held in self.held.values())
+        return any(self.can_take_pinned(dish, row) for row in self.pinners[dish])
+
+    def wants(self, dish):
+        """Say whether cooking a dish could help the team, or is owed to someone who pinned it.
+
+        Once a build pinned anything, ingredients are saved for the pinned dishes.
+
+        Args:
+            dish: The dish's name in `RECIPES`.
+
+        Returns:
+            True when it fills a slot, could be a better copy of a held one, or could beat a full team's weakest. With pins, True only
+            when the dish is pinned and either owed or could be a better copy.
+        """
+        # With pins, only a pinner's copy is worth bettering. Every row counts until the Add Dish page showed who that is.
+        rows = self.pinners.get(dish, self.held) if self.pinned else self.held
+        better = any(self.held.get(row, {}).get(dish, MYTHIC) != MYTHIC for row in rows)
+        if self.pinned:
+            return self.owed(dish) or dish in self.pinned and better
+        if self.fills(dish) or better:
             return True
         return self.dishes >= DISH_SLOTS and self.lowest() < self.gain(dish, MYTHIC)
 
@@ -270,12 +326,13 @@ def closest(text, names):
         names: The table's names.
 
     Returns:
-        The closest name, or None when none is at least `NAME_FLOOR` alike.
+        The closest name, or None when none is at least `NAME_FLOOR` alike, or two are about as alike and neither is read whole.
     """
     read = NOT_A_LETTER.sub("", text.lower())
     scored = [(difflib.SequenceMatcher(None, read, NOT_A_LETTER.sub("", name.lower())).ratio(), name) for name in names]
-    score, name = max(scored)
-    return name if score >= NAME_FLOOR else None
+    (score, name), (runner_up, _) = sorted(scored, reverse=True)[:2]
+    # The Sandwich's name caught rolling, as "Seed of Seeding Sandn", is nearly as much like the Salad's, which took the Sandwich's pin.
+    return name if score == 1 or (score >= NAME_FLOOR and score - runner_up >= ROLLING_LEAD) else None
 
 
 def closest_rolling(text, names):
@@ -368,6 +425,21 @@ def button_colour(task, x, y):
     """
     patch = patch_of(frame_of(task), (x - BUTTON_REACH[0], y - BUTTON_REACH[1], x + BUTTON_REACH[0], y + BUTTON_REACH[1]))
     return (0, 0, 0) if hsv_of(patch) is None else cv2.mean(patch)[:3]
+
+
+def has_pin(frame, x, y):
+    """Say whether a build preset's orange pin is drawn at a spot.
+
+    Args:
+        frame: The frame to read, or None when there is none.
+        x: The pin's middle, as a share of the screen's width.
+        y: Its height, as a share of the screen's height.
+
+    Returns:
+        True when it is.
+    """
+    patch = patch_of(frame, (x - PIN_REACH[0], y - PIN_REACH[1], x + PIN_REACH[0], y + PIN_REACH[1]))
+    return patch is not None and colour_share(patch, PIN_LOW, PIN_HIGH) >= MIN_ORANGE
 
 
 def is_cream(task, x, y):

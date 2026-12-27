@@ -10,9 +10,11 @@ from typing import NamedTuple
 
 from ok import Logger
 
+from src.en.battle import padded
 from src.en.handlers import insert_before, loaded, register, wrap
-from src.en.recipes import DISH_SLOTS, GOOD, MYTHIC, RECIPES, button_colour, closest, closest_rolling, is_cream, is_short, kitchen_of, recipe_in
-from src.en.reobserve import number_in, scroll_list
+from src.en.hide_notice import handle_hide_notice
+from src.en.recipes import DISH_SLOTS, GOOD, MYTHIC, RECIPES, button_colour, closest, closest_rolling, has_pin, is_cream, is_short, kitchen_of, recipe_in
+from src.en.reobserve import number_in
 from src.en.screen import centre_of, frame_of, in_region, text_in_region
 from src.en.state import progress_on
 from src.en.stuck import forget
@@ -29,6 +31,11 @@ LINE_GAP = 0.045
 CRAFTABLE = re.compile(r"craftable|dishes", re.I)
 # The badge between a recipe's name and its craftable count, close enough to the name to be taken for its second line.
 BADGE = re.compile(r"research|complete", re.I)
+# A row's craftable count and its pin, both right of the name. The pin sits this far above the craftable line, or below an unlearned name.
+COUNT_X, COUNT_REACH = (0.280, 0.310), 0.015
+# How many times the count's cell is enlarged to be read on its own.
+COUNT_ZOOM = 3
+PIN_X, PIN_UP, PIN_DOWN = 0.290, 0.036, 0.039
 # The selected recipe's name on the card at the right, and the counts of its basic ingredients, written in red where they fall short.
 SELECTED_REGION = (0.77, 0.185, 0.95, 0.225)
 INGREDIENTS_REGION = (0.355, 0.265, 0.550, 0.300)
@@ -38,8 +45,8 @@ TEMPORARY, ACQUIRE, CRAFT = "temporary", "acquire", "craft"
 # The recipe that opens Full Course. Every recipe under `TOP_COST` has to be learned before the game lists it, so those are bought on sight.
 SWARM_PICK, TOP_COST = "Invader Energy Bar", 100
 # The slot for a Dew of Life, which makes the dish Mythic. The plus on it is BGR (141, 166, 90) while one is carried and not put in, and at
-# most (49, 52, 37) otherwise.
-DEW, DEW_BRIGHT = (0.606, 0.208), 110
+# most (49, 52, 37) otherwise. Once put in it shows a cream drop, about (205, 237, 249), which is as bright but not green.
+DEW, DEW_BRIGHT, DEW_GREEN = (0.606, 0.208), 110, 40
 # The button under the list. It reads Bookmark Limit while two others are taken.
 BOOKMARK, BOOKMARK_REGION = "bookmark", (0.09, 0.88, 0.29, 0.925)
 ADD, REMOVE = "add", "remove"
@@ -56,6 +63,9 @@ ROW_TAPS, PRESSES, SCROLLS = 2, 20, 8
 # How many times the Dew of Life slot is tapped for one dish, and the bookmark button on one visit.
 DEW_TAPS, BOOKMARK_TAPS = 2, 3
 SCROLL_NOTCHES = 3
+# How far one swipe drags the list, how long it takes, and how long the finger rests before lifting, which stops the list from flinging on.
+# Upstream's card scroll spends about 3.8 s a swipe, and one run made 76 of them on this list.
+SWIPE_DISTANCE, SWIPE_SECONDS, SWIPE_SETTLE = 0.25, 0.5, 0.3
 # Seconds without the station or its kitchen on screen after which it counts as another station. A shop visit takes about 20, and the station
 # after a boss came 106 after the last one. A station after a hunt can come sooner, so choosing the hunt also starts a new visit.
 FORGET = 60
@@ -74,6 +84,10 @@ class Row(NamedTuple):
     box: object
     # True when the line only a learned recipe has was read under it.
     learned: bool
+    # The height of that line as a screen fraction, beside which the count of how many can be cooked sits. None for an unlearned recipe.
+    under: float | None = None
+    # True when a build preset pinned it.
+    pinned: bool = False
 
 
 class Visit:
@@ -139,6 +153,25 @@ class Visit:
             self.aim(None)
 
 
+def count_at(task, y):
+    """Read how many of a recipe can be cooked.
+
+    Args:
+        task: The running task, whose `all_texts` holds the current OCR pass.
+        y: The height of the row's craftable line, as a screen fraction.
+
+    Returns:
+        The count, or None when it was not read.
+    """
+    region = (COUNT_X[0], y - COUNT_REACH, COUNT_X[1], y + COUNT_REACH)
+    count = number_in(task, region)
+    if count is not None:
+        return count
+    # The full pass often misses a lone digit, so its cell is read again, enlarged.
+    boxes = task.ocr(*region, frame=frame_of(task), frame_processor=lambda image: padded(image, COUNT_ZOOM)) or []
+    return next((int(box.name) for box in boxes if box.name.strip().isdigit()), None)
+
+
 def rows_of(task):
     """Read the recipes on show in the list.
 
@@ -166,8 +199,11 @@ def rows_of(task):
         text = " ".join(box.name for _, box in group)
         name = closest(text, RECIPES) or closest_rolling(text, RECIPES)
         end = groups[index + 1][0][0] if index + 1 < len(groups) else 1.0
-        if name is not None:
-            rows.append(Row(name, group[0][1], any(group[-1][0] < y < end for y in craftable)))
+        if name is None:
+            continue
+        under = next((y for y in craftable if group[-1][0] < y < end), None)
+        pinned = has_pin(frame_of(task), PIN_X, group[0][0] + PIN_DOWN if under is None else under - PIN_UP)
+        rows.append(Row(name, group[0][1], under is not None, under, pinned))
     return rows
 
 
@@ -178,9 +214,9 @@ def is_finished(kitchen):
         kitchen: The run's `Kitchen`.
 
     Returns:
-        True when every slot holds a good dish of the top grade.
+        True when every slot holds a good dish of the top grade and no pinned dish is owed.
     """
-    return kitchen.dishes >= DISH_SLOTS and kitchen.lowest() >= GOOD + MYTHIC
+    return kitchen.dishes >= DISH_SLOTS and kitchen.lowest() >= GOOD + MYTHIC and not any(map(kitchen.owed, kitchen.pinned))
 
 
 def handle_open_kitchen(task):
@@ -205,16 +241,19 @@ def handle_open_kitchen(task):
 
 
 def handle_craft_popup(task):
-    """Press Craft on the popup that asks whether to begin.
+    """Press Craft on the popup that asks whether to begin, ticking its opt-out first.
 
     Args:
         task: The running Chaos task, whose `all_texts` holds the current OCR pass.
 
     Returns:
-        True when it pressed the button.
+        True when it ticked the box or pressed the button.
     """
     if text_in_region(task, POPUP, POPUP_REGION) is None:
         return False
+    # This runs ahead of `handle_hide_notice`, so the box would never be ticked and every dish would wait on the popup.
+    if handle_hide_notice(task):
+        return True
     button = text_in_region(task, CRAFT, POPUP_CRAFT)
     if button is None:
         return False
@@ -240,6 +279,7 @@ def handle_craft_dish(task):
     visit.opened = 0
     rows = rows_of(task)
     kitchen.learned.update(row.name for row in rows if row.learned)
+    kitchen.pinned.update(row.name for row in rows if row.pinned)
     if visit.done or is_finished(kitchen) or visit.presses >= PRESSES:
         leave(task, visit)
         return True
@@ -309,10 +349,12 @@ def press_button(task, visit, kitchen):
         visit.drop(dish)
         return False
     names.add(dish)
-    on_the_way = kind == ACQUIRE and (dish == SWARM_PICK or RECIPES[dish].cost < TOP_COST)
+    on_the_way = kind == ACQUIRE and (dish == SWARM_PICK or RECIPES[dish].cost < TOP_COST or dish in kitchen.pinned)
     if visit.goal != dish and not on_the_way:
         return False
-    if kind == CRAFT and RECIPES[dish].quality >= GOOD and visit.dew < DEW_TAPS and button_colour(task, *DEW)[1] >= DEW_BRIGHT:
+    _, green, red = button_colour(task, *DEW)
+    # Tapping the drop takes it back out, so only the plus is tapped.
+    if kind == CRAFT and RECIPES[dish].quality >= GOOD and visit.dew < DEW_TAPS and green >= DEW_BRIGHT and green - red >= DEW_GREEN:
         logger.info(f"putting a Dew of Life in {dish}")
         visit.dew += 1
         task.click_relative(*DEW)
@@ -342,7 +384,7 @@ def next_goal(visit, kitchen):
         The recipe's name in `RECIPES`, or None when nothing is left. Learning lasts, so it goes first, and a craft for Credits goes last.
     """
     def value(name):
-        return kitchen.fills(name), RECIPES[name].quality, RECIPES[name].kind in kitchen.missing(), -RECIPES[name].cost
+        return kitchen.owed(name), kitchen.fills(name), RECIPES[name].quality, RECIPES[name].kind in kitchen.missing(), -RECIPES[name].cost
 
     choices = visit.buyable or {name for name in visit.cookable if kitchen.wants(name)} or {name for name in visit.temporary if kitchen.fills(name)}
     return max(sorted(choices), key=value, default=None)
@@ -367,7 +409,7 @@ def look_further(task, visit, kitchen, rows):
         return
     if not visit.surveyed:
         data, credits = number_in(task, DATA_REGION) or 0, number_in(task, CREDITS_REGION) or 0
-        row = next((row for row in rows if worth_a_look(row.name, visit, kitchen, data, credits)), None)
+        row = next((row for row in rows if not nothing_there(task, row, kitchen) and worth_a_look(row.name, visit, kitchen, data, credits)), None)
         if row is not None:
             tap_row(task, visit, row)
         elif visit.can_scroll(names):
@@ -394,6 +436,24 @@ def look_further(task, visit, kitchen, rows):
     else:
         logger.info(f"could not get back to {visit.goal}, so it is left")
         visit.drop(visit.goal)
+
+
+def nothing_there(task, row, kitchen):
+    """Say whether a row shows there is nothing to do with it, which saves reading its card.
+
+    Args:
+        task: The running task, on the Craft Dish page.
+        row: The recipe's `Row`.
+        kitchen: The run's `Kitchen`.
+
+    Returns:
+        True for a learned recipe that none can be cooked of, or that no build pinned once one pinned anything. The two bookmarks are swapped
+        on their cards, so those are still read.
+    """
+    if row.under is None or row.name in (SWARM_PICK, BOOKMARK_SPARE):
+        return False
+    # The count is read last, since it can cost a second OCR pass.
+    return (bool(kitchen.pinned) and row.name not in kitchen.pinned) or count_at(task, row.under) == 0
 
 
 def worth_a_look(name, visit, kitchen, data, credits):
@@ -438,7 +498,9 @@ def scroll(task, visit, names, notches):
     """
     visit.scrolled_from = names
     visit.scrolls += 1
-    scroll_list(task, loaded("utils"), LIST_REGION, notches, "Craft Dish")
+    left, top, right, bottom = LIST_REGION
+    x, y = (left + right) / 2, (top + bottom) / 2
+    task.swipe_relative(x, y, x, y - SWIPE_DISTANCE if notches < 0 else y + SWIPE_DISTANCE, duration=SWIPE_SECONDS, settle_time=SWIPE_SETTLE)
 
 
 def leave(task, visit):
