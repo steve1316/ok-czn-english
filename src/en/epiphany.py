@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from ok import Logger
 
-from src.en import cards, piles
+from src.en import cards, memory_limit, piles
 from src.en.game_text import DESCRIPTIONS, DIVINE_EPIPHANIES
 from src.en.handlers import StandIn, loaded, register, standing_in, wrap
 from src.en.screen import frame_of, patch_of, text_in_region
@@ -63,6 +63,8 @@ PAID_AT = "_epiphany_reroll_paid_at"
 # Names each change in the shared record of what a function already carries.
 TAG = "own Epiphany choice"
 VARIANT_TAG = "Epiphany variant choice"
+# How long after a Faint Memory warning was cancelled the Divine variant under it stays passed over.
+REFUSED_SECONDS = 60.0
 
 _patched = False
 
@@ -304,6 +306,11 @@ def choosing_variant(handler, utils):
                 handle_view_original(task, *MIDDLE_VARIANT)
                 dealing = True
                 return []
+            refused = time.monotonic() - getattr(task, memory_limit.REFUSED, float("-inf")) < REFUSED_SECONDS
+            if refused and god is not None:
+                offered = [card for card in offered if not divine(card, god)] or offered
+                # Picking another card is the way out, so no Skip or Cancel on a later screen is owed.
+                setattr(task, memory_limit.STATE, None)
             for reason, outranks in ((f"{god}'s Divine Epiphany", lambda card: divine(card, god)), ("pinned", lambda card: card.get("pinned"))):
                 ahead = [card for card in offered if outranks(card)]
                 if ahead:

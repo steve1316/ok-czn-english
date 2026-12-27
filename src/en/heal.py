@@ -26,9 +26,14 @@ CENTER_REGION = (0.000, 0.860, 0.250, 0.980)
 DELETE_REGION = (0.507, 0.655, 0.811, 0.750)
 # The line the treatment cutscene ends on.
 DELETED = "memory deletion complete"
+# Upstream's key for the Center's "no agents recovering" line, on which its handler taps the back arrow.
+NOBODY = "没有恢复中的战员"
+# Seconds for the Center to close. Team Formation has its back arrow in the same place, so a second tap leaves that too.
+LEAVE_SETTLE = 2
 TAG = "always heals with Credits"
 DELETE_TAG = "english delete memories"
 DELETED_TAG = "english deletion complete"
+LEAVE_TAG = "leaves the Center once"
 
 _patched = False
 
@@ -46,6 +51,26 @@ def paying_credits(handler, utils_chaos):
     def wrapped(task):
         with answering(utils_chaos, PAY_CREDITS, lambda task_, setting: True):
             return handler(task)
+
+    return wrapped
+
+
+def leaving_once(handler, utils_chaos):
+    """Give the Epione Center time to close after upstream's handler taps back.
+
+    Args:
+        handler: `handle_trauma_center`, as currently installed.
+        utils_chaos: Upstream's Chaos module, whose `find_text` the handler reads the empty Center with.
+
+    Returns:
+        The wrapped handler.
+    """
+    def wrapped(task):
+        empty = utils_chaos.find_text(task, utils_chaos._get_game_text(task, NOBODY))
+        claimed = handler(task)
+        if claimed and empty:
+            task.sleep(LEAVE_SETTLE)
+        return claimed
 
     return wrapped
 
@@ -131,6 +156,7 @@ def install(utils_chaos):
     if utils_chaos is None:
         return
     wrap(utils_chaos, "handle_trauma_center", lambda handler: paying_credits(handler, utils_chaos), TAG)
+    wrap(utils_chaos, "handle_trauma_center", lambda handler: leaving_once(handler, utils_chaos), LEAVE_TAG)
     wrap(utils_chaos, "handle_memory_elimination", pressing_delete, DELETE_TAG)
     wrap(utils_chaos, "handle_treat_approve", tapping_through, DELETED_TAG)
     insert_before("handle_confirm", handle_deep_trauma, only=("utils_chaos",))

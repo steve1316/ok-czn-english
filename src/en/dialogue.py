@@ -19,7 +19,7 @@ from ok import Logger
 from src.en.board import icon_match
 from src.en.events import find_dim_pins, untried_pin
 from src.en.handlers import append, register
-from src.en.screen import colour_share, frame_of, in_region, patch_of
+from src.en.screen import colour_share, frame_of, in_region, patch_of, text_in_region
 from src.en.state import progress_on
 from src.en.story import auto_off, tap
 from src.en.stuck import frozen_for
@@ -70,6 +70,10 @@ MAX_TAPS = 30
 # draw the button but never let it turn on, and tapping it again every frame left one run on the same line for
 # over a minute. Long enough to carry a whole cutscene, short enough that the next one tries the button again.
 TOGGLE_RETRY = 30
+# An ingredient's info card: the two captions that mark it, where each sits, and its close button.
+CARD_DISHES, CARD_DISHES_REGION = "craftable dishes", (0.42, 0.60, 0.60, 0.66)
+CARD_OWNED, CARD_OWNED_REGION = "owned", (0.14, 0.69, 0.24, 0.74)
+CARD_CLOSE = (0.825, 0.278)
 # Where a memory cutscene shows, as `(left, top, right, bottom)` screen fractions: the middle of the scene, clear of the HUD and the prose.
 MEMORY_REGION = (0.1, 0.25, 0.9, 0.75)
 # A memory cutscene is drawn in greyscale and draws its auto-advance button but ignores it. Colour is any pixel past this saturation.
@@ -181,6 +185,23 @@ def memory_scene(task):
     return patch.mean() >= MIN_MEMORY_BRIGHTNESS and colour_share(patch, COLOURED_LOW, COLOURED_HIGH) < MAX_MEMORY_COLOUR
 
 
+def close_item_card(task):
+    """Close an ingredient's info card, which a tap on an item under the dialogue opens and whose description reads as speech.
+
+    Args:
+        task: The running task, whose `all_texts` holds the current OCR pass.
+
+    Returns:
+        True when the card was showing.
+    """
+    if not (text_in_region(task, CARD_DISHES, CARD_DISHES_REGION) and text_in_region(task, CARD_OWNED, CARD_OWNED_REGION)):
+        return False
+    task.log_info("an item's info card is open, closing it")
+    task.click_relative(*CARD_CLOSE)
+    task.sleep(1)
+    return True
+
+
 def handle_dialogue(task):
     """Advance narration or a speech bubble, by turning the top bar's Auto on where that can be reached and a tap where it cannot.
 
@@ -190,6 +211,8 @@ def handle_dialogue(task):
     Returns:
         True when the screen was acted on, which claims the frame.
     """
+    if task.all_texts and close_item_card(task):
+        return True
     # A busy screen is checked once here, since it rules out both kinds of line.
     if not task.all_texts or len(task.all_texts) > MAX_TEXT_BOXES:
         return False
