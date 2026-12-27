@@ -2309,6 +2309,7 @@ COMBATANTS = [
     'Chizuru',
     'Dahlia',
     'Diana',
+    'Ethea',
     'Fei',
     'Haru',
     'Heidemarie',
