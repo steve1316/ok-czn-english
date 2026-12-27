@@ -6,12 +6,14 @@ by the save-scum target instead, or by whoever is listed first on every Sortie r
 that setting.
 """
 
+import time
+
 from ok import Logger
 
 from src.en import rewards
 from src.en.dashboard import TEAM_GEAR
 from src.en.game_quality import EQUIPMENT_RARITY
-from src.en.handlers import StandIn, loaded, register, standing_in, wrap
+from src.en.handlers import StandIn, insert_before, loaded, register, standing_in, wrap
 from src.en.overrides import EXTRACT_ALL, EXTRACT_SPARE, EXTRACT_UNLISTED, OFF
 from src.en.quality import EQUIPMENT_INDEX, grade
 from src.en.rewards import EQUIPMENT_KEYS
@@ -24,8 +26,9 @@ logger = Logger.get_logger(__name__)
 # The caption on the banner. `ocr.po` rewrites the client's "Recommended" into this literal.
 RECOMMENDED = "推荐"
 # Where the banner can appear, as (x1, y1, x2, y2). It is drawn over the combatant column on the right, so
-# the left bound keeps the card being offered - which reaches to about 0.54 - out of the search.
-BANNER_REGION = (0.560, 0.150, 1.000, 0.950)
+# the left bound keeps the card being offered - which reaches to about 0.54 - out of the search, and the bottom
+# one keeps out the same word on the Extract button, at about 0.89, which the game puts there when it advises extracting the piece.
+BANNER_REGION = (0.560, 0.150, 1.000, 0.860)
 # One row's pitch, measured off the captured screen as 241px of 1080. A tag further below the banner than
 # this belongs to a lower row, not the banner's own.
 ROW_PITCH = 0.223
@@ -51,6 +54,14 @@ INSTALL_HINT_POINT = (0.921, 0.135)
 # are mid-fade, and upstream reads any colour it does not know as its top grade.
 BUTTON_BAND = (0.013, 0.881, 0.992, 0.994)
 BUTTONS = ("提炼", "确认", "取消", "购买")
+# The popup over a piece that grants an Epiphany to a combatant who can get no more, and where its text and Cancel sit.
+SPENT_EPIPHANY = "no longer acquire epiphany"
+SPENT_TEXT_REGION = (0.20, 0.36, 0.80, 0.56)
+SPENT_CANCEL_REGION = (0.25, 0.58, 0.48, 0.69)
+# The bottom right of the install and purchase screens, where Extract, or Cancel beside Buy, is drawn.
+SPENT_BUTTON_REGION = (0.45, 0.87, 1.00, 0.99)
+# Task attribute holding when that popup was refused, and the seconds the piece is still to be turned down.
+SPENT_AT, SPENT_FOR = "_en_spent_epiphany_at", 15
 # Names each change in the shared record of what a function already carries.
 RECOMMENDED_TAG = "recommended combatant"
 MYTHIC_TAG = "mythic equipment"
@@ -962,6 +973,39 @@ def buying_on_spree(generate, utils_of):
     return generated
 
 
+def handle_spent_epiphany(task):
+    """Refuse a piece whose Epiphany its wearer can no longer get: Cancel the popup, then extract the piece.
+
+    Args:
+        task: The running Chaos task, whose `all_texts` holds the current OCR pass.
+
+    Returns:
+        True when this frame was claimed.
+    """
+    if text_in_region(task, SPENT_EPIPHANY, SPENT_TEXT_REGION):
+        cancel = text_in_region(task, "取消", SPENT_CANCEL_REGION)
+        if cancel:
+            logger.info("the combatant can get no more Epiphanies, so the piece is not put on them")
+            setattr(task, SPENT_AT, time.monotonic())
+            task.click_box(cancel)
+        task.sleep(1)
+        return True
+    refused = getattr(task, SPENT_AT, None)
+    if refused is None or time.monotonic() - refused > SPENT_FOR:
+        return False
+    # A shop's purchase has nothing to extract, so it is called off instead.
+    button = text_in_region(task, "提炼", SPENT_BUTTON_REGION)
+    if button is None and text_in_region(task, "购买", SPENT_BUTTON_REGION):
+        button = text_in_region(task, "取消", SPENT_BUTTON_REGION)
+    if button is None:
+        return False
+    logger.info("the refused piece is extracted or left unbought")
+    setattr(task, SPENT_AT, None)
+    task.click_box(button)
+    task.sleep(1)
+    return True
+
+
 def install(utils, utils_chaos=None):
     """Wrap the equipment handler wherever the run reaches it, and the capture the team is read from.
 
@@ -996,5 +1040,6 @@ def apply():
     if _patched:
         return
     register(lambda: install(loaded("utils"), loaded("utils_chaos")))
+    register(lambda: insert_before("handle_center_confirm", handle_spent_epiphany, only=("utils_chaos",)))
     rewards.generated_list = buying_on_spree(rewards.generated_list, lambda: loaded("utils"))
     _patched = True

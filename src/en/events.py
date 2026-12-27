@@ -120,6 +120,9 @@ PIN_STEM_PAST = 3
 PIN_STEM_WIDTH = 5
 # How far past the square, along the stem, the badge's centre sits.
 PIN_BADGE = 75
+# Fog over a scene dims its pins, and in the Treasure Trove their white read 66 to 156. Brightening the frame this much brings
+# most of those back to white. About 3% of other frames show a false pin this way, so it is only for a stalled scene.
+PIN_DIM_GAIN = 2.2
 # Clicks a pin gets at one spot while pins stay on screen, so one that never goes away cannot hold the run.
 PIN_TRIES = 2
 # Set on the task: how often each pin spot was clicked, cleared once a frame shows none.
@@ -532,6 +535,39 @@ def find_pins(frame):
     return sorted((float(x), float(y)) for x, y in badges)
 
 
+def find_dim_pins(frame):
+    """Find pins that fog over the scene has dimmed too far for `find_pins`.
+
+    Args:
+        frame: The frame to read, or None when there is none.
+
+    Returns:
+        A list of `(x, y)` badge centres in fractions of the frame, left to right. Empty when there is no frame.
+    """
+    if frame is None or frame.size == 0:
+        return []
+    return find_pins(cv2.convertScaleAbs(frame, alpha=PIN_DIM_GAIN))
+
+
+def untried_pin(pins, clicks):
+    """Pick the next pin to tap, and count the tap.
+
+    Args:
+        pins: The `(x, y)` badge centres on screen.
+        clicks: How often each spot was tapped, which is updated.
+
+    Returns:
+        The pin's `(x, y)`, or None when every one had its `PIN_TRIES`.
+    """
+    for x, y in pins:
+        # Rounded to 0.01 of the screen, so the same pin read a pixel apart is still one spot.
+        spot = (round(x, 2), round(y, 2))
+        if clicks.get(spot, 0) < PIN_TRIES:
+            clicks[spot] = clicks.get(spot, 0) + 1
+            return x, y
+    return None
+
+
 def tap_a_pin(task, utils):
     """Click the next pin in the scene, such as an unopened chest or a Shattered Memory, before any option is picked.
 
@@ -550,13 +586,10 @@ def tap_a_pin(task, utils):
     if not pins:
         clicks.clear()
         return False
-    # Rounded to 0.01 of the screen, so the same pin read a pixel apart is still one spot.
-    spots = {(round(x, 2), round(y, 2)): (x, y) for x, y in pins}
-    key = next((key for key in spots if clicks.get(key, 0) < PIN_TRIES), None)
-    if key is None:
+    pin = untried_pin(pins, clicks)
+    if pin is None:
         return False
-    clicks[key] = clicks.get(key, 0) + 1
-    x, y = spots[key]
+    x, y = pin
     logger.info(f"{len(pins)} pin(s) on screen, tapping the badge at ({x:.3f}, {y:.3f})")
     utils._move_and_click(task, x, y)
     task.sleep(2)

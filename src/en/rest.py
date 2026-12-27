@@ -33,7 +33,8 @@ UNDECIDED = None
 SAFE_ZONE_LINE = re.compile(r"safe\s*zone\s*interactions", re.I)
 # The count on that line, as "Available Safe Zone Interactions: 1". Matched loosely because only the number is load bearing, and read as
 # text rather than at a point because the line moves with its own length. Shops are exempt from the count, so only rest and meditate read it.
-INTERACTIONS = re.compile(SAFE_ZONE_LINE.pattern + r"\W*?(\d+|[|!lIi'])", re.I)
+# A Season 6 Dispatch Support Station words it "Select 1 feature(s) to use at the Dispatch Support Station."
+INTERACTIONS = re.compile(SAFE_ZONE_LINE.pattern + r"\W*?(\d+|[|!lIi'])|select\s*(\d+|[|!lIi'])\s*feature", re.I)
 # What OCR has read a lone "1" as at the end of that line: "Interactions:'". Only a read 0 means none are left.
 ONE_GLYPHS = "|!lIi'"
 # The game's own warning on leaving a safe zone unused, read in English off the Global client. Its Cancel stays, and it is the one sure sign
@@ -131,7 +132,7 @@ def interactions_left(task):
     for box in getattr(task, "all_texts", None) or []:
         found = INTERACTIONS.search(box.name)
         if found:
-            count = found.group(1)
+            count = found.group(1) or found.group(2)
             return 1 if count in ONE_GLYPHS else int(count)
     return None
 

@@ -32,7 +32,8 @@ SHOP_ENTRY = "德朗商店"
 SHOP_ENTRY_POINT = (0.360, 0.138)
 # The stretch of the top bar the run's credits sit in, as (x1, y1, x2, y2). Upstream reads two fixed points at x 0.734 and 0.794, but
 # Chaos draws a Faint Memory orb to the right and the number sits at ~0.647, so every shop read 0 and never paid for a removal.
-CREDIT_REGION = (0.600, 0.020, 0.820, 0.090)
+# The left edge keeps out Season 6's ingredient count, which sits at 0.602.
+CREDIT_REGION = (0.620, 0.020, 0.820, 0.090)
 # The modules that call upstream's credit reader, which `utils_sortie` imports by name.
 CREDIT_READERS = ("utils", "utils_sortie")
 # Name each change in the shared record of what a function already carries.
@@ -49,6 +50,10 @@ BUY_CARDS = "Buy Shop Cards"
 OLD_BUY_CARDS = "Buy Monster Cards"
 # The fork's switch for taking Monster Cards off a battle's card reward, which `src/en/rewards.py` reads. On by default, as upstream takes them.
 TAKE_MONSTER_REWARDS = "Take Monster Card Rewards"
+# The fork's switch for taking a card marked with the orange "N" ahead of every other pick, which `src/en/rewards.py` reads. On by default.
+TAKE_NEW_CARDS = "Always Take New Cards"
+# The same for equipment. Read by `src/en/new_equipment.py`, and here since `overrides` cannot import that module.
+TAKE_NEW_EQUIPMENT = "Always Take New Equipment"
 # The mode whose shop removals only take a Curse or Basic card. Chaos keeps upstream's pick.
 SORTIE_MODE = "SortieMode"
 # The shelf's removal caption as `handle_shop` taps it, and the action `select_card` is handed for the prompt that tap opens.

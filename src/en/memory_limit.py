@@ -22,6 +22,8 @@ CANCEL_REGION = (0.15, 0.55, 0.5, 0.72)
 BACK_OUT_WITHIN_SECONDS = 10
 # When the last Cancel was clicked, as a `time.monotonic()` reading kept on the task.
 STATE = "_en_memory_limit_cancelled"
+# The same for `epiphany`, which a Divine card raises it from. That screen has nothing to back out with and must not pick the card again.
+REFUSED = "_en_memory_limit_refused"
 # The Divine Epiphany notice, read in English off the Global client under "Faint Memory increases by 20 points."
 DIVINE = "Would you like to select this card"
 # The notice's Confirm button, which OCR reads as 确认 with its centre near (0.666, 0.690).
@@ -55,6 +57,7 @@ def handle_memory_limit(task):
         task.log_info("Reward would push Faint Memory past its limit, clicking Cancel")
         task.click_box(cancel)
         setattr(task, STATE, time.monotonic())
+        setattr(task, REFUSED, time.monotonic())
         task.sleep(1)
         return True
 

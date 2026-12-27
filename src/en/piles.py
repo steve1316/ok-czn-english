@@ -42,6 +42,8 @@ SCROLL_POINT = (0.63, 0.55)
 SCROLL_AMOUNT = -6
 # Pages read before giving up on reaching the bottom, enough for about 9 rows at that scroll.
 MAX_PAGES = 15
+# Every line a god can add to a card.
+GOD_LINES = frozenset(line for lines in DIVINE_EPIPHANIES.values() for line in lines)
 # How closely a card's text has to match a version of it to be taken for that version, letters only.
 MATCH_FLOOR = 0.5
 # A keyword tag like "[Unique / Initiation]", which the data keeps out of a card's text.
@@ -167,9 +169,8 @@ def divine_lines(text, version):
         leftover.extend((part[:run.a], part[run.a + run.size:]))
         wording = wording[:run.b] + USED + wording[run.b + run.size:]
     exact = NOT_ALPHANUMERIC.sub("", text.lower())
-    gods = sorted({line for lines in DIVINE_EPIPHANIES.values() for line in lines})
     # Longest wording first, so "1 Morale, 1 Resolve" is not split into two shorter lines.
-    candidates = sorted(((pool, line) for pool, lines in enumerate((DIVINE_SHARED, gods)) for line in lines),
+    candidates = sorted(((pool, line) for pool, lines in enumerate((DIVINE_SHARED, sorted(GOD_LINES))) for line in lines),
                         key=lambda each: (-len(signature(each[1])), NOT_ALPHANUMERIC.sub("", each[1].lower()) not in exact))
     found = {}
     for pool, line in candidates:

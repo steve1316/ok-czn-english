@@ -88,11 +88,12 @@ def event_screens(holder):
     Returns:
         A screen table that starts at home.
     """
-    column = [("Event", 0.109, 0.047), ("Recommended Events", 0.089, 0.137), *BANNERS, ("Regular Events", 0.07, 0.845)]
+    # Since Season 6 the page is titled after the open banner, so the title is no way to tell the list.
+    column = [("Galactic Disaster", 0.159, 0.047), ("Recommended Events", 0.089, 0.137), *BANNERS, ("Regular Events", 0.07, 0.845)]
     taps = [((x, y), f"event {index}") for index, (_, x, y) in enumerate(BANNERS)] + [(SWIPED_UP, "event lower")]
     screens = {f"event {index}": (column + (EVENT_CHAOS_SIDE if index == holder else OTHER_SIDE),
                                   taps + ([(MOVE_TO, "hub")] if index == holder else [])) for index in range(len(BANNERS))}
-    lower = [("Event", 0.109, 0.047), ("Regular Events", 0.07, 0.15), *LOWER_BANNERS]
+    lower = [("Next Season", 0.13, 0.047), ("Regular Events", 0.07, 0.15), *LOWER_BANNERS]
     screens["event lower"] = (lower + OTHER_SIDE, [((x, y), "event lower") for _, x, y in LOWER_BANNERS])
     screens["home"] = (SCREENS["home"][0], [(STAR, "event 0")])
     screens["hub"] = ([("Galactic Disaster", 0.159, 0.045), ("Chaos", *HUB_DECOY), ("Story", *STORY), ("Chaos", *HUB_CHAOS), ("Weekly Progress", 0.182, 0.567),
@@ -234,6 +235,19 @@ class TestEventChaos(unittest.TestCase):
         give_up.assert_not_called()
         self.assertEqual(game.screen, "event map")
         self.assertFalse(any(abs(x - STORY[0]) < 0.03 and abs(y - STORY[1]) < 0.03 for _, (x, y) in game.taps))
+
+    def test_a_run_started_on_the_event_hub_goes_on_from_there(self):
+        # Live, a run started on the hub sat there, as only the home screen was known.
+        game = game_on("hub", screens=event_screens(1), kind=EVENT_CHAOS)
+        self.assertTrue(run_handler(game)[0])
+        self.assertEqual(game.screen, "event map")
+
+    def test_the_notice_board_over_the_lobby_is_closed(self):
+        # Live, its text was taken for event options and its banner led to the shop.
+        screens = {**SCREENS, "board": ([("Notice", 0.15, 0.12), ("Update", 0.30, 0.12)], [(chaos_entry.BOARD_CLOSE, "home")])}
+        game = game_on("board", screens=screens)
+        self.assertTrue(run_handler(game)[0])
+        self.assertEqual(game.screen, "home")
 
     def test_a_list_opened_on_a_lower_event_is_read_from_its_top(self):
         # The list opens on the last event looked at, which can leave the Event Chaos above it.

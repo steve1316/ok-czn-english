@@ -16,9 +16,10 @@ from src.en.framework import import_ui
 from src.en.game_language import GAME_LANGUAGES, MODE_KEY
 from src.en.heal import PAY_CREDITS
 from src.en.reobserve import DEFAULT_BLACKLIST, MODIFIER_BLACKLIST, MODIFIERS, REOBSERVE
+from src.en.epiphany import REROLL
 from src.en.meditation import MAX_STRESS, MEDITATE, MIN_HP_PERCENT
 from src.en.rest import SHOP_SETTING
-from src.en.shop import BUY_CARDS, OLD_BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS
+from src.en.shop import BUY_CARDS, OLD_BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS, TAKE_NEW_CARDS, TAKE_NEW_EQUIPMENT
 from src.en.zero_system import (ANY, CHAOS_MERGE, CODEX, CODEX_MERGE, CODEX_OPTIONS, CODEX_SEASON, DEFAULT_MAX_MERGES, MAX_MERGES, MERGE_OPTIONS,
                                  NORMAL_MERGE, SEASON_OPTIONS)
 
@@ -92,10 +93,10 @@ SLOTS = (("Stage 1", "Stage 1 Runs"), ("Stage 2", "Stage 2 Runs"), ("Stage 3", "
 DIFFICULTY = "Training Difficulty"
 REFILLS = "Aether Refills"
 OFF, HIGHEST = "Off", "Highest"
-# Fork settings added right under the upstream row they belong with, as `(key, default, anchor)`. Both modes declare the first two anchors.
+# Fork settings added right under the upstream row they belong with, as `(key, default, anchor)`. Both modes declare the card and equipment anchors.
 # Only Sortie declares Blocked Combatants and Combatant Priority, which keeps the rest off Chaos.
-ADDED_UNDER = ((TAKE_MONSTER_REWARDS, True, "卡牌奖励优先级"), (EXTRACT_SPARE, OFF, "装备3号位优先级"), (SORTIE_LEVEL, KEEP_LEVEL, "拉黑主战员"), (HARDCORE, False, SORTIE_LEVEL),
-               (RISK_PICKS, [], HARDCORE), (DRAFTED_COMBATANT, AUTO_DRAFT, "主战员优先级"))
+ADDED_UNDER = ((TAKE_MONSTER_REWARDS, True, "卡牌奖励优先级"), (TAKE_NEW_CARDS, True, TAKE_MONSTER_REWARDS), (EXTRACT_SPARE, OFF, "装备3号位优先级"),
+               (TAKE_NEW_EQUIPMENT, True, EXTRACT_SPARE), (SORTIE_LEVEL, KEEP_LEVEL, "拉黑主战员"), (HARDCORE, False, SORTIE_LEVEL), (RISK_PICKS, [], HARDCORE), (DRAFTED_COMBATANT, AUTO_DRAFT, "主战员优先级"))
 # List settings the user picks from, keyed by config name -> the roster it draws on.
 # Two rules decide whether a setting can become a pick-list. The value must be compared against OCR text - card,
 # equipment and combatant names are, while Route Priority's values are internal labels produced from template
@@ -189,8 +190,11 @@ DESCRIPTIONS = {
     SHOP_SETTING: "Visit the Dellang Shop when a Safe Zone offers one.",
     BUY_CARDS: "Let the Dellang Shop buy cards. Turn it off to spend Credits only on card removals and equipment.",
     TAKE_MONSTER_REWARDS: "Take Monster Cards from a battle's card reward. Turn it off to skip them.",
+    TAKE_NEW_CARDS: "Take any card marked with the orange \"N\" from a card reward first, to complete the collection.",
+    TAKE_NEW_EQUIPMENT: "Pick any equipment marked with the orange \"N\" first when two pieces are offered, to complete the collection.",
     EXTRACT_SPARE: "Extract equipment for Credits instead of equipping it, except Mythics. Pick Unlisted to still equip the pieces in your Equipment Slot lists.",
     MEDITATE: "At a Safe Zone, pay for Meditation to re-roll the Epiphany on a card your build preset pinned.",
+    REROLL: "When Meditation offers no Epiphany you want, refresh the offers for free or once for 100 Credits.",
     "只打第一层": "Leave after the first floor instead of running the whole map.",
     GARDEN_CAFE: "Order the free daily drink at Ark City's Garden Cafe.",
     CAFE_ORDER: "For Here restores Aether right away, To Go gives a bottle to use later.",
@@ -226,6 +230,8 @@ TOOLTIPS = {
     PAID_THRESHOLD: "-1 never pays, and 0 pays whenever the price is affordable.",
     SHOP_SETTING: "It pays to remove a card first, up to five a run, then buys from your Card Reward Priority and Equipment Slot lists.",
     TAKE_MONSTER_REWARDS: "Only applies while Card Reward Priority is empty, since a list you fill in is used as written.",
+    TAKE_NEW_CARDS: "New cards go ahead of your Card Reward Priority and are taken even with Take Monster Card Rewards off. Never buys cards from the shop.",
+    TAKE_NEW_EQUIPMENT: "A Mythic still comes first. With Extract Spare Equipment on, a new piece is still equipped if it fills an empty slot or is an upgrade.",
     EXTRACT_SPARE: "With Unlisted, the Dellang Shop only buys pieces in your lists, and a slot with an empty list only gets Mythics."
                    " With Everything, your lists are ignored and the shop buys no equipment.",
     MEDITATE: f"Only with HP at {MIN_HP_PERCENT}% or more and every combatant under {MAX_STRESS:.0%} Stress. With no pinned card, or this off,"
@@ -312,9 +318,9 @@ def reshape(task):
         task.default_config[SMART_CARD_PLAY] = True
 
     # Both Chaos and Sortie declare the shop switch. Buying cards narrows it, and Meditation is the Safe Zone's other paid choice,
-    # so both sit right under it.
+    # so they sit right under it with its reroll.
     if SHOP_SETTING in task.default_config:
-        added = {BUY_CARDS: True, MEDITATE: True}
+        added = {BUY_CARDS: True, MEDITATE: True, REROLL: True}
         rows = [(key, value) for key, value in task.default_config.items() if key not in added]
         under = [key for key, _ in rows].index(SHOP_SETTING) + 1
         task.default_config.clear()

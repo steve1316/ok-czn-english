@@ -19,8 +19,10 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from src.en.dialogue import (BETWEEN_TAPS, BUBBLE_AFTER_STUCK, MAX_TAPS, MAX_TEXT_BOXES, MEMORY_REGION, TAP_AREA,  # noqa: E402
                             TOGGLE_RETRY, TOGGLED, advance_arrow_showing, handle_dialogue, narration_line, speech_line)
+from src.en.events import find_pins  # noqa: E402
 from src.en.story import AFTER_HOVER, AFTER_TAP, FAST_FORWARD_RETRY, FAST_FORWARD_TAPPED, handle_auto_chat, handle_fast_forward, handle_skip_story, handle_team_formation, turning_auto_on  # noqa: E402
 from src.en.stuck import CLOCK  # noqa: E402
+from tests.fakes import frame_with  # noqa: E402
 
 WIDTH, HEIGHT = 1920, 1080
 
@@ -323,6 +325,21 @@ class TestSpeechBubble(TapsInArea, unittest.TestCase):
         task = bubble_screen(BUBBLE_AFTER_STUCK + 1)
         self.assertTrue(handle_dialogue(task))
         self.assertTapsInArea(task.taps, 1)
+
+    def test_a_stalled_scene_has_its_dimmed_pins_tapped_before_anywhere_else(self):
+        # Live, fog over the Treasure Trove dimmed its pins to about half, and the caption was tapped for over a minute beside two closed chests.
+        task = bubble_screen(BUBBLE_AFTER_STUCK + 1)
+        task.frame = (frame_with(REPO_ROOT / "tests" / "images" / "treasure_pins.png", (940, 340)) * 0.47).astype(np.uint8)
+        self.assertEqual([], find_pins(task.frame))
+        for reading in range(8):
+            # The caption is read a letter off now and then, which must not start the count of taps again.
+            task.all_texts = bubble_screen(0).all_texts
+            task.all_texts[2].name += "." * (reading % 2)
+            self.assertTrue(handle_dialogue(task))
+        pins = {(round(x, 1), round(y, 1)) for x, y in task.taps[:6]}
+        self.assertEqual({(0.5, 0.5), (0.7, 0.4), (0.8, 0.5)}, pins)
+        # Two taps a pin, then the middle of the scene again.
+        self.assertTapsInArea(task.taps[6:], 2)
 
     def test_a_bubble_is_left_alone_while_the_frame_is_still_changing(self):
         """The freeze is what says no other handler wants the frame, so a live frame is never read this loosely."""

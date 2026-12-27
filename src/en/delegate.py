@@ -19,13 +19,16 @@ DELEGATE_REGION = (0.680, 0.870, 0.830, 0.960)
 FREE_REGION = (0.600, 0.870, 0.700, 0.960)
 # `ocr.po` rewrites a tag read as exactly "Free" into the Chinese literal.
 FREE = ("免费", "free")
+# The tag on each first-clear reward under Available Loot. The game refuses Delegate until the Chaos has been cleared once.
+FIRST_CLEAR = "first"
+FIRST_CLEAR_REGION = (0.680, 0.510, 0.990, 0.550)
 # The line only the free popup has. The paid one asks the same question without it.
 FREE_MODULE = "free command delegation module"
 FREE_MODULE_REGION = (0.250, 0.520, 0.750, 0.600)
 # The popup's orange button, read with its icon as "●Enter" and so usually left in English.
 CONFIRM = ("enter", "进入")
 CONFIRM_REGION = (0.500, 0.620, 0.820, 0.720)
-# How long after a tap on Delegate to leave it to Enter. The game refuses Delegate on some Chaos and teams, which would otherwise loop.
+# How long after a tap on Delegate to leave it to Enter. The game also refuses Delegate for some teams and Codices, which would otherwise loop.
 RETRY = 30
 # Set on the task: when Delegate was last tapped.
 TAPPED = "_en_delegate_tapped"
@@ -34,7 +37,7 @@ _patched = False
 
 
 def handle_delegate(task):
-    """Tap Delegate on the Team Formation screen while it is marked free.
+    """Tap Delegate on the Team Formation screen while it is marked free and the Chaos has been cleared before.
 
     Args:
         task: The running Chaos task, whose `all_texts` holds the current OCR pass.
@@ -46,6 +49,9 @@ def handle_delegate(task):
     if button is None or not any(text_in_region(task, word, FREE_REGION) for word in FREE):
         return False
     if time.monotonic() - getattr(task, TAPPED, float("-inf")) < RETRY:
+        return False
+    if text_in_region(task, FIRST_CLEAR, FIRST_CLEAR_REGION) is not None:
+        logger.info("this Chaos has not been cleared yet, so the free Command Delegation cannot be used and it is entered normally")
         return False
     setattr(task, TAPPED, time.monotonic())
     logger.info("a free Command Delegation is held, so this Chaos is entered with it")
