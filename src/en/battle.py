@@ -20,7 +20,7 @@ from ok import Logger
 
 from src.en import board, cards, ego, kits, story, tested
 from src.en.game_battle import CARD_TARGET
-from src.en.handlers import StandIn, insert_before, loaded, register, replace, standing_in
+from src.en.handlers import StandIn, insert_before, loaded, register, replace, standing_in, wrap
 from src.en.kits.kit import base_name
 from src.en.overrides import SMART_CARD_PLAY
 from src.en.quality import fold, one_edit_apart
@@ -116,6 +116,12 @@ PLACE_IN_HAND = ("放入手牌", "place in hand")
 # G Chord's pick of one more card to proc, "Select 1 additional card(s) to proc.", which sat 13s the same way.
 PROC = "card(s) to proc"
 ATTRIBUTE_CHOICE_REGION = (0.20, 0.00, 0.80, 0.26)
+# Ethea's Ego offers two Ego Skills under that title, which upstream's card reader knows no type for. Live, the pick sat until it was tapped.
+# The label is matched by its start, since OCR has read "Ego SkilI".
+EGO_CHOICE_LABEL = "ego ski"
+# How far either side of its type label an offered Ego Skill's text runs, and the height to tap it at, both as screen fractions.
+EGO_CHOICE_HALF_WIDTH = 0.12
+EGO_CHOICE_Y = 0.53
 # Parked on the task while the hand reads empty under a counter that says it is not: how many times the end of the turn
 # has been called back since, or None once the hand reads again.
 UNREAD_HAND = "_en_unread_hand"
@@ -208,6 +214,8 @@ CARD_BODY = 0.07
 # since the prompt can open before the hand's names do.
 PROMPT_TAPS = 3
 PROMPT_CONFIRM = (0.934, 0.883)
+# Empty scenery right of a monster's info panel. Live, upstream's tap at the top middle left the panel up, and the run looped for 20 minutes.
+MONSTER_INFO_CLOSE = (0.93, 0.35)
 # A prompt that picks from the Draw Pile or Discard Pile instead, as Joker's does: no hand counter, a label top left, the cards laid out in a
 # grid and its Select button lower down. Its caption and counter sit where the hand prompt's do.
 PILE = "Pile"
@@ -348,7 +356,7 @@ def choose(hand, board, refused):
     # Nothing is worth playing for its own sake, so what is left goes on getting rid of cards that hurt while held.
     # Live, three Bleeds sat out turn after turn with all three points unspent.
     clearing = [card for card in playable
-                if cards.worth_clearing(card["name"]) and cards.price(card) <= board.action_points]
+                if cards.worth_clearing(card["name"]) and cards.price(card) <= board.action_points and not cards.waits_to_be_free(card)]
     return min(clearing, key=lambda card: cards.clearing_order(card["name"]), default=None)
 
 
@@ -829,6 +837,57 @@ def draws_shown(task):
                for box in task.all_texts or [])
 
 
+def ego_choice(task):
+    """Pick between offered Ego Skills: the one that gains Action Points first, then the one that draws.
+
+    Args:
+        task: The running task, whose `all_texts` is the current screen.
+
+    Returns:
+        The tap point of the pick in screen fractions, or None when fewer than two Ego Skills are on offer.
+    """
+    boxes = task.all_texts
+    labels = sorted((box for box in boxes if box.name.lower().startswith(EGO_CHOICE_LABEL)), key=lambda box: box.x)
+    if len(labels) < 2:
+        return None
+
+    def middle(box):
+        return centre_of(box, task.width, task.height)[0]
+
+    def gains(label):
+        below = "\n".join(box.name for box in boxes if box.y > label.y and abs(middle(box) - middle(label)) < EGO_CHOICE_HALF_WIDTH)
+        return bool(cards.AP_GAIN.search(below)), bool(cards.DRAW.search(below))
+
+    return middle(max(labels, key=gains)), EGO_CHOICE_Y
+
+
+def monster_info_handler(utils, upstream):
+    """Build the handler that closes a monster's info panel by tapping beside it.
+
+    Args:
+        utils: The loaded `utils` module, whose click upstream's handler calls.
+        upstream: Upstream's `handle_weakness_info`, which knows the panel but taps where it no longer closes.
+
+    Returns:
+        The handler, under upstream's name so it takes its place in the lists.
+    """
+    click = utils._move_and_click
+
+    def handle_weakness_info(task):
+        """Close the panel if it is up.
+
+        Args:
+            task: The running task.
+
+        Returns:
+            True when the panel was up.
+        """
+        with standing_in(utils, _move_and_click=lambda running, x, y: click(running, *MONSTER_INFO_CLOSE)):
+            return upstream(task)
+
+    return handle_weakness_info
+
+
 def attribute_handler(utils):
     """Build the handler that answers a pick among offered cards, created or checked in the Draw Pile, with the one the card picker rates highest.
 
@@ -852,7 +911,13 @@ def attribute_handler(utils):
             return False
         offered = utils.recognize_cards(task, page="attribute choice")
         if not offered:
-            return False
+            point = ego_choice(task)
+            if point is None:
+                return False
+            task.log_info(f"choosing the Ego Skill at {point[0]:.2f} across")
+            utils._move_and_click(task, *point)
+            task.sleep(AFTER_KEY)
+            return True
         state = cards.Board(health=board.team_after_hit(frame_of(task)))
         named = [(cards.described(card["name"], card["description"]), card) for card in offered]
         name, card = max(named, key=lambda pair: cards.value(pair[0], state))
@@ -1371,6 +1436,8 @@ def install():
     # Before the guard below, so a mode list loaded after the picker went in still gets it. Story loads last.
     insert_before("handle_center_confirm", handle_cards_left)
     insert_before("handle_card_function_select", attribute_handler(utils))
+    # Built once, so a later task load finds the same function in place rather than wrapping it again.
+    wrap(utils, "handle_weakness_info", lambda upstream: monster_info_handler(utils, upstream), "closes beside the panel")
     if getattr(utils_sortie._try_all_card_keys, "_en_picker", False):
         return
     blind_fallback = utils_sortie._try_all_card_keys
@@ -1610,15 +1677,22 @@ def install():
         turn.attempted_copies = names.count(name)
         turn.draws_at_press = draws_shown(task)
         tested.played(name)
-        if not play_key(task, card["key"], name):
+        if play_key(task, card["key"], name):
+            if kits.ends_turn(name):
+                # A Finale ends the turn with no end-turn key, and the next deal only starts a fresh turn once one has been ended. The press
+                # still settles as played or refused like any other, since the game can refuse a Finale too.
+                turn.ended = True
+        elif cards.price(card) == 0 and turn.misses[name] < REFUSALS:
+            # A free card cannot be short of points, so the key was stale. Live, a free Extraction Cartridge's key was worked out before
+            # the card just drawn had landed, pressed its neighbour, and the Cartridge sat out the turn.
+            task.log_info(f"{name} costs nothing, so its key was off; reading the hand again")
+            turn.misses[name] += 1
+            turn.attempted = None
+        else:
             # Live, each unaffordable key waited out its Enter, a few seconds a card. The toast already says it stays in hand.
             task.log_info(f"{name} did not play, moving on")
             turn.refused.add(name)
             turn.attempted = None
-        elif kits.ends_turn(name):
-            # A Finale ends the turn with no end-turn key, and the next deal only starts a fresh turn once one has been ended. The press
-            # still settles as played or refused like any other, since the game can refuse a Finale too.
-            turn.ended = True
 
     original_page = utils_sortie.handle_battle_page
 

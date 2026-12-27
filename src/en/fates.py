@@ -53,16 +53,17 @@ SORTIE_TIERS = {
 # later rewards. `AVOID` takes a Curse, half the team's Health, the run's Credit rewards, or hands enemies a lasting edge.
 CHAOS_TIERS = {
     GEAR: ("Research", "Self-Sustenance", "Revelation", "Hope", "Control", "Favor"),
-    STRONG: ("Oracle", "Sympathy", "Diligence", "Envy", "Gaze", "Influence", "Cheerful", "Courtship", "Glory", "Persevere", "Pilgrim (Sekred)"),
+    STRONG: ("Oracle", "Sympathy", "Diligence", "Envy", "Gaze", "Influence", "Cheerful", "Courtship", "Glory", "Imitation", "Persevere",
+             "Pilgrim (Sekred)"),
     FAIR: (
-        "Adapt", "Altruism", "Attunement", "Brainwash", "Causality", "Challenges", "Clarity", "Compulsion", "Conviction", "Cruelty", "Curiosity",
+        "Adapt", "Altruism", "Attunement", "Bloom", "Brainwash", "Causality", "Challenges", "Clarity", "Compulsion", "Conviction", "Cruelty", "Curiosity",
         "Deficiency", "Domination", "Dream", "Encouragement", "Enlightenment", "Exultation", "Friendship", "Hallucination", "Hunting",
-        "Inference", "Inspiration", "Intolerance", "Laziness", "Leadership", "Liberation", "Lucid Dream", "Mistreatment", "Oblivion", "Passion",
-        "Pilgrim (Diallos)", "Pilgrim (Kyrken)", "Pilgrim (Nihilum)", "Pilgrim (Vytor)", "Possession", "Prudence", "Radiance", "Regret",
+        "Inference", "Inspiration", "Intolerance", "Laziness", "Leadership", "Liberation", "Lucid Dream", "Mistreatment", "Oblivion", "Orbit", "Passion",
+        "Pilgrim (Diallos)", "Pilgrim (Kyrken)", "Pilgrim (Nihilum)", "Pilgrim (Vytor)", "Possession", "Possibility", "Prudence", "Radiance", "Regret",
         "Reminiscence", "Sacrifice", "Self-Control", "Subjugation", "Temerity", "Temptation", "Tranquility", "Voracity",
     ),
     WEAK: (
-        "Abundance", "Breath", "Closure", "Focus", "Purification", "Silence", "Faithless (Diallos)", "Faithless (Kyrken)", "Faithless (Nihilum)",
+        "Abundance", "Breath", "Closure", "Focus", "Observe", "Purification", "Silence", "Faithless (Diallos)", "Faithless (Kyrken)", "Faithless (Nihilum)",
     ),
     AVOID: ("Kleptomania", "Tenacity", "Greed", "Reverberation", "Loss"),
 }

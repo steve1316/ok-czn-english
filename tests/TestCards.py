@@ -13,7 +13,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.en import cards, kits  # noqa: E402
+from src.en import battle, cards, kits  # noqa: E402
 from src.en.game_text import EPIPHANIES  # noqa: E402
 
 JUSTICE_ATTACK = "Anchor"
@@ -966,6 +966,36 @@ class TestKits(unittest.TestCase):
              ["Plasma Rain", "Vortex Arrow"]),
         ))
 
+    def test_ethea_keeps_rascal_mode_until_it_is_free(self):
+        """Rascal Mode gets cheaper while kept, so it is neither cleared at 1 point nor taken when nothing else is on offer."""
+        for price, expected in ((3, []), (1, []), (0, ["Rascal Mode"])):
+            with self.subTest(price=price):
+                held = [{"name": "Rascal Mode", "key": "1", "cost": price}]
+                self.assertEqual(played(cards.plan(held, cards.Board())), expected)
+                chosen = battle.choose(held, cards.Board(), set())
+                self.assertEqual(chosen and chosen["name"], expected[0] if expected else None)
+
+    def test_ethea_orders_her_cards_ahead_of_the_cartridges(self):
+        """Draw, attack, then spend the Rascal Modes, with the Cartridges ready before the team's attacks."""
+        self.plays((
+            ("the turn's order", ("Survival Protocol", "Today's Duty Falls to...", "Ripe for Harvest", "Extraction Cartridge", "Charging Time"),
+             ["Charging Time", "Ripe for Harvest", "Today's Duty Falls to...", "Survival Protocol", "Extraction Cartridge"]),
+            ("Charging Time waits when its Rascal Mode would not fit", ("Charging Time",), cards.Board(hand_size=9), []),
+            ("and is played with room for it", ("Charging Time",), cards.Board(hand_size=8), ["Charging Time"]),
+        ))
+
+    def test_ethea_rates_the_cards_that_spend_rascal_modes(self):
+        """Survival Protocol, a Makeshift Repair that procs and Today's Duty are each worth more with a Rascal Mode to spend."""
+        duty = "Today's Duty Falls to..."
+        converts = next(text for text in EPIPHANIES[duty] if "into Extraction Cartridge" in text and "in hand" in text)
+        decks = {"Survival Protocol": {}, "Makeshift Repair": {"Makeshift Repair": EPIPHANIES["Makeshift Repair"][0]}, duty: {duty: converts}}
+        for name, deck in decks.items():
+            with self.subTest(name):
+                alone = cards.value(name, cards.Board(hand=(name,), deck=deck))
+                self.assertGreater(cards.value(name, cards.Board(hand=(name, "Rascal Mode"), deck=deck)), alone)
+        plain = cards.value(duty, cards.Board(hand=(duty,)))
+        self.assertGreater(cards.value(duty, cards.Board(hand=(duty, "Rascal Mode"))), plain)
+
     def test_kayron_exhausts_before_the_finishers(self):
         """Black Hole grows with every Futility exhausted, so it waits until the Futility is played."""
         self.plays((
@@ -990,8 +1020,7 @@ class TestKits(unittest.TestCase):
         """Vulture Ejection fires free when a 2-cost card is played with it in hand, and Aquila costs 2 while it is."""
         self.plays((
             # Generic play pays all three points for the Ejection, ahead of a 2-cost card worth less per point.
-            ("the Ejection is held for a 2-cost card", ("Vulture Ejection", "Mutation: Atomic Decomposition"), cards.Board(),
-             ["Mutation: Atomic Decomposition"]),
+            ("the Ejection is held for a 2-cost card", ("Vulture Ejection", "Horde Eradication"), cards.Board(), ["Horde Eradication"]),
             # Generic play plays the better 2-cost card first, which uses the Ejection up before Aquila can take its bonus.
             ("Aquila goes first while the Ejection is in hand", ("Hew Lv. 3", "Greatsword Aquila", "Vulture Ejection"), cards.Board(),
              ["Greatsword Aquila", "Hew Lv. 3"]),
