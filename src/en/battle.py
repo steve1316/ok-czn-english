@@ -348,7 +348,7 @@ def choose(hand, board, refused):
     # Nothing is worth playing for its own sake, so what is left goes on getting rid of cards that hurt while held.
     # Live, three Bleeds sat out turn after turn with all three points unspent.
     clearing = [card for card in playable
-                if cards.worth_clearing(card["name"]) and cards.price(card) <= board.action_points]
+                if cards.worth_clearing(card["name"]) and cards.price(card) <= board.action_points and not cards.waits_to_be_free(card)]
     return min(clearing, key=lambda card: cards.clearing_order(card["name"]), default=None)
 
 

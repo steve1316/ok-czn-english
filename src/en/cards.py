@@ -33,6 +33,8 @@ TRIGGERED_LINE = re.compile(r"^\s*(?:if|when)\b", re.I)
 PLAYED_HARM = re.compile(r"\b(?:allies|combatants?|self|stress|create)\b|\bdecrease (?:hp|ap)\b|\b(?:morale|fortitude|immunity|evasion|shield)\b.*\benem", re.I)
 # The points clearing one of those leaves for the rest of the hand, since it is only bought ahead of the hand's own cards.
 CLEARING_RESERVE = 1
+# A card dealt to you whose Retain line makes it cheaper, as Rascal Mode, is no harm to keep, so it waits until it is free.
+RETAIN_DISCOUNT = re.compile(r"^Retain: Decrease Cost", re.M)
 # The most one of those may cost to be cleared. A dearer one, as Cursed Mace at 3, tends to have a way to get cheaper as the turn goes.
 CLEARING_MAX_COST = 1
 # A card that gets cheaper for each card Exhausted this turn, as Brand of Annihilation does. The screen never reads it lowered.
@@ -652,6 +654,18 @@ def hurts_held(name):
     return category(name) in DEALT_TO_YOU and cost(name) != X_COST and bool(HELD_HARM.search(description(name)))
 
 
+def waits_to_be_free(card):
+    """Say whether a hand card is still getting cheaper by being kept, so it is not cleared yet.
+
+    Args:
+        card: A hand card, as `_hand_cards` reads it.
+
+    Returns:
+        True for a card with a "Retain: Decrease Cost" line that still costs something.
+    """
+    return price(card) > 0 and bool(RETAIN_DISCOUNT.search(description(card["name"])))
+
+
 def clearing_order(name):
     """Order the cards worth clearing: the ones that deal damage first, then the cheapest.
 
@@ -924,7 +938,7 @@ def plan(hand, board):
     # A cheap card that hurts while held goes next, as long as a point stays for the rest of the hand.
     cleared = []
     for card in sorted((card for card in hand if hurts_held(card["name"])), key=lambda held: clearing_order(held["name"])):
-        if price(card) <= CLEARING_MAX_COST and left - price(card) >= CLEARING_RESERVE:
+        if price(card) <= CLEARING_MAX_COST and left - price(card) >= CLEARING_RESERVE and not waits_to_be_free(card):
             cleared.append(card)
             left -= price(card)
     chosen = upgrades + cleared + best_buy([card for card, new in zip(fixed, first) if not new], left, board)
