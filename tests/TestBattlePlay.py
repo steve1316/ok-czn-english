@@ -27,7 +27,7 @@ from src.en import battle, board, cards, ego, overrides  # noqa: E402
 from src.en.game_text import EPIPHANIES  # noqa: E402
 from src.en.handlers import standing_in  # noqa: E402
 from tests.TestBoard import EGO_SLOTS_AT, FakeTask, flat, paint, paint_enemy, pasted  # noqa: E402
-from tests.fakes import WIDTH, FakeBox  # noqa: E402
+from tests.fakes import HEIGHT, WIDTH, FakeBox  # noqa: E402
 
 # Haru is Justice and Renoa is Void, and these two cards are otherwise identical: one Action Point, an
 # Attack, exactly "100% Damage". So only a weakness read off the screen can order them.
@@ -672,6 +672,15 @@ class TestInstalling(unittest.TestCase):
             utils_sortie._try_all_card_keys(task, 1)
             self.assertEqual(task.keys, ["1", battle.END_TURN_KEY])
 
+    def test_a_free_card_the_game_says_costs_too_much_is_tried_again(self):
+        # Live, a free Extraction Cartridge's key was stale after a draw, and the neighbour it pressed cost a point.
+        with upstream(hand("Extraction Cartridge"), action_points=False) as (utils_sortie, task):
+            task.toasts = [[FakeBox("Not enough AP.", 0.5, 0.52)]]
+            battle.install()
+            utils_sortie._try_all_card_keys(task, 1)
+            utils_sortie._try_all_card_keys(task, 1)
+            self.assertEqual(task.keys, ["1", "1", battle.CONFIRM_KEY])
+
     def test_a_lit_readout_still_plays_a_card(self):
         with upstream(hand(ATTACK, BIG_ATTACK), action_points=True) as (utils_sortie, task):
             battle.install()
@@ -1289,6 +1298,32 @@ class TestEgoChoice(unittest.TestCase):
             utils_sortie.PAGE_HANDLERS[0](task)
             self.assertEqual(utils_sortie.asked[-1]["other"], "a")
             self.assertEqual(utils_sortie.asked[-1]["wait"], 0.2)
+
+
+class TestEthea(unittest.TestCase):
+    """The two screens her runs sat on."""
+
+    ROWS = (("Ego Skill", 0.367, 0.32), ("Ego SkilI", 0.619, 0.32), ("+20% Weakness", 0.378, 0.61), ("Draw 2", 0.632, 0.72), ("Gain 2 AP", 0.631, 0.756))
+
+    def test_the_ego_skill_that_gains_points_is_picked(self):
+        # The second label is as OCR read it live.
+        task = types.SimpleNamespace(all_texts=[FakeBox(name, x, y) for name, x, y in self.ROWS], width=WIDTH, height=HEIGHT)
+        x, y = battle.ego_choice(task)
+        self.assertAlmostEqual(x, 0.619, places=2)
+        self.assertEqual(y, battle.EGO_CHOICE_Y)
+        task.all_texts = task.all_texts[:1]
+        self.assertIsNone(battle.ego_choice(task))
+
+    def test_a_monster_info_panel_is_closed_beside_it(self):
+        taps = []
+        utils = types.SimpleNamespace(_move_and_click=lambda task, x, y: taps.append((x, y)))
+
+        def handle_weakness_info(task):
+            utils._move_and_click(task, 0.502, 0.092)
+            return True
+
+        self.assertTrue(battle.monster_info_handler(utils, handle_weakness_info)(None))
+        self.assertEqual(taps, [battle.MONSTER_INFO_CLOSE])
 
 
 class TestStartingTheFight(unittest.TestCase):
