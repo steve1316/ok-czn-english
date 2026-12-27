@@ -398,15 +398,15 @@ msgstr "Change Damage Amount taken by monsters to 1 (1 time per battle) (+3 Stag
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
 msgid "Decrease Turn Draw by 1"
-msgstr "Decrease Turn Draw by 1 (+3 Stages)"
+msgstr "Decrease Turn Draw by 1 (+4 Stages)"
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
-msgid "When a monster's HP drops to 30% or less, gain 2 Fortitude"
-msgstr "When a monster's HP drops to 30% or less, gain 2 Fortitude (+3 Stages)"
+msgid "Limit event dice rerolls to 1"
+msgstr "Limit event dice rerolls to 1 (+3 Stages)"
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
-msgid "Unable to recover Stress through Heals"
-msgstr "Unable to recover Stress through Heals (+4 Stages)"
+msgid "During battle, gain Shield equal to 100% of Heal and Recovery Amounts, but cannot Heal or Recover"
+msgstr "During battle, gain Shield equal to 100% of Heal and Recovery Amounts, but cannot Heal or Recover (+5 Stages)"
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
 msgid "On Ravage by allies, unable to gain AP"
@@ -414,7 +414,7 @@ msgstr "On Ravage by allies, unable to gain AP (+3 Stages)"
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
 msgid "Increase all prices in the Safe Zones and the Dellang Shop by 30% and additionally increase the price of Flash by 100%"
-msgstr "Increase all prices in the Safe Zones and the Dellang Shop by 30% and additionally increase the price of Flash by 100% (+5 Stages)"
+msgstr "Increase all prices in the Safe Zones and the Dellang Shop by 30% and additionally increase the price of Flash by 100% (+4 Stages)"
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
 msgid "Randomly disable 1 selection option when acquiring Fates or cards"
@@ -422,7 +422,15 @@ msgstr "Randomly disable 1 selection option when acquiring Fates or cards (+5 St
 
 #. Risk Modifier stages, written by scripts/build_game_data.py
 msgid "Decrease equipment stats by 80%"
-msgstr "Decrease equipment stats by 80% (+4 Stages)"
+msgstr "Decrease equipment stats by 80% (+3 Stages)"
+
+#. Risk Modifier stages, written by scripts/build_game_data.py
+msgid "Increase normal monster Damage Amount by 15% and HP by 20%"
+msgstr "Increase normal monster Damage Amount by 15% and HP by 20% (+5 Stages)"
+
+#. Risk Modifier stages, written by scripts/build_game_data.py
+msgid "Increase Elite and Boss monster Damage Amount by 15% and HP by 20%"
+msgstr "Increase Elite and Boss monster Damage Amount by 15% and HP by 20% (+5 Stages)"
 
 # Section headers this fork draws over the mode settings, English for the same reason.
 msgid "Map"

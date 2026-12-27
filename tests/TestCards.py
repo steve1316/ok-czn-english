@@ -990,8 +990,7 @@ class TestKits(unittest.TestCase):
         """Vulture Ejection fires free when a 2-cost card is played with it in hand, and Aquila costs 2 while it is."""
         self.plays((
             # Generic play pays all three points for the Ejection, ahead of a 2-cost card worth less per point.
-            ("the Ejection is held for a 2-cost card", ("Vulture Ejection", "Mutation: Atomic Decomposition"), cards.Board(),
-             ["Mutation: Atomic Decomposition"]),
+            ("the Ejection is held for a 2-cost card", ("Vulture Ejection", "Horde Eradication"), cards.Board(), ["Horde Eradication"]),
             # Generic play plays the better 2-cost card first, which uses the Ejection up before Aquila can take its bonus.
             ("Aquila goes first while the Ejection is in hand", ("Hew Lv. 3", "Greatsword Aquila", "Vulture Ejection"), cards.Board(),
              ["Greatsword Aquila", "Hew Lv. 3"]),

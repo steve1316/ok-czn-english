@@ -42,15 +42,17 @@ WIDTH, HEIGHT = 1920, 1080
 CARDS = (("Rin", 0.322), ("Beryl", 0.586), ("Magna", 0.851))
 BADGE_Y, NAME_Y, REROLL_Y = 0.675, 0.724, 0.807
 # The Lv.80 Risk Modifiers page as OCR read it on 2026-11-26, at the top of the list, with the Extended Modifiers panel on the right.
+# The rows Season 6 changed were put in by hand from the game's data, in the same places.
 # The sixth row is cut off by the bottom edge, so it has no "+N Stages" yet.
 RISK_PAGE = (
     ("Risk Modifiers", 0.146, 0.047), ("Modifier List", 0.084, 0.115), ("Time until list reset", 0.315, 0.115),
     ("Change Damage Amount taken by", 0.235, 0.210), ("monsters to 1 (1 time per battle)", 0.225, 0.245), ("+3 Stages", 0.427, 0.227),
     ("0", 0.506, 0.229), ("Stage 3 /30", 0.761, 0.322),
-    ("Decrease Turn Draw by 1", 0.205, 0.378), ("+3 Stages", 0.427, 0.376),
-    ("When a monster's HP drops to 30% or", 0.249, 0.510), ("+3 Stages", 0.426, 0.526), ("less, gain 2 Fortitude", 0.189, 0.545),
+    ("Decrease Turn Draw by 1", 0.205, 0.378), ("+4 Stages", 0.427, 0.376),
+    ("Limit event dice rerolls to 1", 0.220, 0.527), ("+3 Stages", 0.426, 0.526),
     ("Gradually decrease Shield Gain and Heal", 0.797, 0.535), ("Stage 0", 0.610, 0.554),
-    ("Unable to recover Stress through Heals +4 Stages", 0.286, 0.675),
+    ("During battle, gain Shield equal to 100%", 0.250, 0.642), ("of Heal and Recovery Amounts, but", 0.235, 0.675), ("+5 Stages", 0.427, 0.675),
+    ("cannot Heal or Recover", 0.190, 0.708),
     ("On Ravage, unable to gain AP", 0.219, 0.827), ("+3 Stages", 0.427, 0.826),
     ("Increase all nrices in the Safe Zones and", 0.251, 0.943),
 )
@@ -493,9 +495,9 @@ class TestRunStart(unittest.TestCase):
                 self.assertAlmostEqual(wanted, y, places=2)
 
     def test_a_misread_row_still_beats_the_other_modifier_of_its_cost(self):
-        # Both five-stage rows wrap, and OCR dropped a letter from this one.
+        # Two modifiers cost four stages. This one wraps, and OCR misread a letter of it.
         lines = (("Increase all nrices in the Safe Zones and", 0.25, 0.43), ("the Dellang Shop by 30% and additionally", 0.25, 0.46),
-                 ("increase the price of Flash by 100%", 0.22, 0.49), ("+5 Stages", 0.427, 0.46))
+                 ("increase the price of Flash by 100%", 0.22, 0.49), ("+4 Stages", 0.427, 0.46))
         rows = modifier_rows([FakeBox(text, x, y) for text, x, y in lines], WIDTH, HEIGHT)
         self.assertEqual([list(RISK_MODIFIERS)[5]], [name for name, _ in rows])
 
