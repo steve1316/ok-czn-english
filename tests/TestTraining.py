@@ -18,9 +18,8 @@ from src.en.daily_screens import BACK  # noqa: E402
 from src.en.daily_screens import JobFailed  # noqa: E402
 from src.en.overrides import DIFFICULTY  # noqa: E402
 from src.en.overrides import HIGHEST  # noqa: E402
-from src.en.overrides import OFF  # noqa: E402
 from src.en.overrides import REFILLS  # noqa: E402
-from src.en.overrides import SLOTS  # noqa: E402
+from src.en.overrides import TRAINING_STAGES  # noqa: E402
 from tests.fakes import FakeBox  # noqa: E402
 from tests.fakes import FakeGame  # noqa: E402
 from tests.fakes import HEIGHT  # noqa: E402
@@ -68,7 +67,7 @@ def game_for(price="20", prep=False, result=RESULT, **config):
         price: What Enter's price reads on Team Formation.
         prep: Whether Enter opens the low-level warning before the fight.
         result: The result screen the fight ends on.
-        **config: Settings on top of every stage slot being off.
+        **config: Settings on top of an empty stage list.
 
     Returns:
         The game, on the home screen.
@@ -88,8 +87,7 @@ def game_for(price="20", prep=False, result=RESULT, **config):
         "prep": (PREP, [(training.PREP_TICK, "prep"), (training.PREP_ENTER, "result")]),
         "result": (result, [((0.917, 0.917), "team")]),
     }
-    slots = {key: value for stage, runs in SLOTS for key, value in ((stage, OFF), (runs, 0))}
-    return FakeGame(screens, "home", {DIFFICULTY: HIGHEST, **slots, **config})
+    return FakeGame(screens, "home", {DIFFICULTY: HIGHEST, TRAINING_STAGES: [], **config})
 
 
 class ScrollingGame(FakeGame):
@@ -303,7 +301,7 @@ class TestFights(unittest.TestCase):
         # The stage remembers its last efficiency, so a price still showing 6 runs would spend 120 Aether on a fight sized for 20.
         game = game_for("120")
         with mock.patch.object(daily_screens, "time", game), self.assertRaises(JobFailed):
-            training.run_slot(game, training.STAGES["Growth: Unit"], 1)
+            training.run_stage(game, training.STAGES["Growth: Unit"], 1)
         self.assertNotIn(("team", training.ENTER), game.taps)
 
     def test_a_stage_left_at_the_top_efficiency_still_fights_at_its_cap(self):
@@ -312,10 +310,10 @@ class TestFights(unittest.TestCase):
         team, taps = game.screens["team"]
         game.screens["team"] = ([(text.replace(": 1", ": 6"), x, y) for text, x, y in team if (text, x) != ("6", 0.942)], taps)
         with mock.patch.object(daily_screens, "time", game):
-            self.assertEqual(6, training.run_slot(game, training.STAGES["Growth: Unit"], 6))
+            self.assertEqual(6, training.run_stage(game, training.STAGES["Growth: Unit"], 6))
 
-    def test_a_missing_stage_fails_only_its_slot(self):
-        game = game_for(**{SLOTS[0][0]: "Potential: Void", SLOTS[1][0]: "Growth: Unit", SLOTS[1][1]: 1})
+    def test_a_missing_stage_fails_only_its_line(self):
+        game = game_for(**{TRAINING_STAGES: [["Potential: Void", 0], ["", 0], ["Growth: Unit", 1]]})
         with mock.patch.object(daily_screens, "time", game):
             summary = training.run(game)
         self.assertIn("Potential: Void", summary)
@@ -326,7 +324,7 @@ class TestFights(unittest.TestCase):
         # As it ran live: the warning has to be entered or the fight never starts, and the higher Reward heading still means a win.
         game = game_for(prep=True, result=MEMORY_RESULT)
         with mock.patch.object(daily_screens, "time", game):
-            self.assertEqual(1, training.run_slot(game, training.STAGES["Growth: Unit"], 1))
+            self.assertEqual(1, training.run_stage(game, training.STAGES["Growth: Unit"], 1))
         self.assertEqual(1, game.taps.count(("prep", training.PREP_TICK)))
 
     def test_a_refill_reopens_the_stage_and_fights(self):
@@ -337,12 +335,12 @@ class TestFights(unittest.TestCase):
         game = StockedGame({**game.screens, **recharge_screens(game.screens["home"][1]), "team": (low, taps)}, "home",
                            {"team": (refilled, taps), "dialog": dialog_of(left="7/8", aether="72/320+")}, game.config)
         with mock.patch.object(daily_screens, "time", game):
-            self.assertEqual(1, training.run_slot(game, training.STAGES["Growth: Unit"], 1))
+            self.assertEqual(1, training.run_stage(game, training.STAGES["Growth: Unit"], 1))
         self.assertEqual(1, game.taps.count(("dialog", refills.CONFIRM)))
         self.assertEqual(1, game.taps.count(("team", training.ENTER)))
 
     def test_nothing_picked_is_not_a_failure(self):
-        # Every slot starts Off, and a fresh install must not walk into Simulation or fail the day for it.
+        # The list starts empty, and a fresh install must not walk into Simulation or fail the day for it.
         game = game_for()
         self.assertEqual("no stage picked", training.run(game))
         self.assertEqual([], game.taps)

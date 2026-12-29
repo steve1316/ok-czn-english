@@ -27,10 +27,9 @@ from src.en.overrides import FOR_HERE
 from src.en.overrides import GARDEN_CAFE
 from src.en.overrides import HIGHEST
 from src.en.overrides import OBJECTIVE_REWARDS
-from src.en.overrides import OFF
 from src.en.overrides import POLICY_OFFICE
 from src.en.overrides import REFILLS
-from src.en.overrides import SLOTS
+from src.en.overrides import TRAINING_STAGES
 from src.en.overrides import TO_GO
 from src.en.overrides import TRAINING
 from src.en.refills import PRICES
@@ -72,12 +71,7 @@ class DailyMode(TriggerTask):
         self.default_config.update({GARDEN_CAFE: True, CAFE_ORDER: FOR_HERE, POLICY_OFFICE: True, OBJECTIVE_REWARDS: list(REWARDS), EXCURSIONS: True})
         self.config_type[CAFE_ORDER] = {"type": "drop_down", "options": [FOR_HERE, TO_GO]}
         self.config_type[OBJECTIVE_REWARDS] = {"type": "drop_down", "options_available": list(REWARDS)}
-        self.default_config[TRAINING] = True
-        for stage, runs in SLOTS:
-            self.default_config.update({stage: OFF, runs: 0})
-            self.config_type[stage] = {"type": "drop_down", "options": [OFF, *training.STAGES]}
-            self.config_type[runs] = {"min": 0}
-        self.default_config.update({DIFFICULTY: HIGHEST, REFILLS: 0})
+        self.default_config.update({TRAINING: True, TRAINING_STAGES: [], DIFFICULTY: HIGHEST, REFILLS: 0})
         self.config_type[DIFFICULTY] = {"type": "drop_down", "options": [HIGHEST, *DIFFICULTIES]}
         self.config_type[REFILLS] = {"min": 0, "max": len(PRICES)}
 

@@ -21,7 +21,7 @@ class Globals(QObject):
             add_dish, android, battle, boss, chaos_entry, claims, cooking, craft_dish, dashboard, deck, delegate, desire, devices, dialogue, dice, dispatch, draft, end_home, enter, epiphany,
             equipment, etched_memory, events, farm_start, fates, forms, frame_log, game_language, gather, heal, hide_notice, kept_forms, log_text, loot_cards, meditation, memory_limit,
             monitors, navigation, new_equipment, obtain, observe, ocr_text, overrides, pauses, persona, picker, piles, pins, preserve, reobserve, remote, rest, rewards, storage_full,
-            sections, reason, route, shell, shop, shutdown, sortie_loop, stall, story, summary, tap_spread, task_list, templates, notify, stuck, unlocked_record, update_notes, upgrade_dish,
+            sections, stage_list, reason, route, shell, shop, shutdown, sortie_loop, stall, story, summary, tap_spread, task_list, templates, notify, stuck, unlocked_record, update_notes, upgrade_dish,
             upload, zero_system,
         )
 
@@ -29,6 +29,7 @@ class Globals(QObject):
         frame_log.apply()
         remote.apply()
         sections.apply()
+        stage_list.apply()
         forms.apply()
         task_list.apply()
         kept_forms.apply()
