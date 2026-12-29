@@ -96,9 +96,9 @@ AREAS = {
     "Combatants": (20, "Combatant Promotion Materials - ", ("Striker", "Vanguard", "Ranger", "Hunter", "Psionic", "Controller")),
     "Partners": (20, "Partner Promotion Materials - ", ("Striker", "Vanguard", "Ranger", "Hunter", "Psionic", "Controller")),
     "Potential": (20, "Potential Materials - ", ("Passion", "Order", "Instinct", "Void", "Justice")),
-    "Memory Fragments": (60, "", ("Radiance and Snowflake", "Evolution and Thorns", "Prelude and Dreams", "Yearning and Reign", "Flames and the Orb",
-                                  "Phase and Trace", "Glory and Authority", "Cycle and Civilization", "Greed and Tenacity", "Scarab and Promise",
-                                  "Corpses and Tools")),
+    "Memory Fragments": (60, "", ("Proof and Lotus", "Radiance and Snowflake", "Evolution and Thorns", "Prelude and Dreams", "Yearning and Reign",
+                                  "Flames and the Orb", "Phase and Trace", "Glory and Authority", "Cycle and Civilization", "Greed and Tenacity",
+                                  "Scarab and Promise", "Corpses and Tools")),
 }
 # Stage names the game spells unlike the rest of their area.
 SPELLED = {"Partner Promotion Materials - Vanguard": "Partner Promotion Material - Vanguard"}
