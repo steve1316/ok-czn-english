@@ -21,7 +21,7 @@ from ok.ui.qt.kit.labels import Label
 from ok.ui.qt.kit.theme import theme
 
 from src.en.etched_memory import ETCHED_MEMORY, MEMORY_BONUS, MEMORY_CARD
-from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EXTRACT_ALL, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, OFF, POLICY_OFFICE, REFILLS, REGULAR_CHAOS, SLOTS, TOOLTIPS, TRAINING, ZERO_SYSTEM
+from src.en.overrides import CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DIFFICULTY, EXTRACT_ALL, EXTRACT_SPARE, GARDEN_CAFE, OBJECTIVE_REWARDS, POLICY_OFFICE, REFILLS, REGULAR_CHAOS, TRAINING_STAGES, TOOLTIPS, TRAINING, ZERO_SYSTEM
 from src.en.refills import refill_warning
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE
 from src.en.rest import SHOP_SETTING
@@ -50,18 +50,6 @@ TITLE_LINE_ATTR, PILL_ATTR, NOTE_ATTR, WARNING_ATTR = "_en_title_line", "_en_cha
 WARNING_STYLE = "QLabel {{ color: {warning}; }}"
 
 
-def unpicked(value):
-    """Say whether a Combat Training stage drop-down is set to skip its slot.
-
-    Args:
-        value: The stage row's saved value, a `STAGES` label or `OFF`.
-
-    Returns:
-        True when the slot is off.
-    """
-    return value == OFF
-
-
 @dataclass(frozen=True)
 class Rule:
     """When one row idles another."""
@@ -75,8 +63,8 @@ class Rule:
 
     @property
     def nested(self):
-        """Whether the row needs its controller switched on or filled in, which is when it is indented under it."""
-        return self.idle in (operator.not_, unpicked)
+        """Whether the row needs its controller switched on, which is when it is indented under it."""
+        return self.idle is operator.not_
 
 
 # Dependent row key -> its `Rule`. Farm Starting Card is not greyed by Farm Gaps in return, so a config saved with both set
@@ -96,8 +84,7 @@ RULES = {
     "首层刷特定闪光": Rule("闪光优先级", operator.not_, NEEDS_AN_ENTRY),
     ETCHED_MEMORY: Rule(MEMORY_CARD, bool),
     MEMORY_BONUS: Rule(MEMORY_CARD, bool),
-    **{stage: Rule(TRAINING, operator.not_) for stage, _ in SLOTS},
-    **{runs: Rule(stage, unpicked) for stage, runs in SLOTS},
+    TRAINING_STAGES: Rule(TRAINING, operator.not_),
     DIFFICULTY: Rule(TRAINING, operator.not_),
     REFILLS: Rule(TRAINING, operator.not_),
     # The map row is read only by Regular Chaos and the Codex rows only by Zero System, so Event Chaos greys them all.
@@ -268,7 +255,7 @@ def changed(card, key):
     return card.config.get(key) != card.default_config.get(key)
 
 
-def _column(row):
+def text_column(row):
     """Return the text column a settings row keeps its title and description in.
 
     Args:
@@ -278,6 +265,33 @@ def _column(row):
         The column's `QVBoxLayout`.
     """
     return row.layout().itemAt(0).layout()
+
+
+def warning_label(parent):
+    """Build a hidden warning line for `show_warning` to fill.
+
+    Args:
+        parent: The widget it is drawn in.
+
+    Returns:
+        The `QLabel`.
+    """
+    label = QLabel(parent)
+    label.setWordWrap(True)
+    label.hide()
+    return label
+
+
+def show_warning(label, words):
+    """Show words in the theme's warning colour, or hide the line when there are none.
+
+    Args:
+        label: A label from `warning_label`.
+        words: What to warn about, or "".
+    """
+    label.setStyleSheet(WARNING_STYLE.format(**theme.tokens()))
+    label.setText(words)
+    label.setVisible(bool(words))
 
 
 def _title_line(row):
@@ -291,7 +305,7 @@ def _title_line(row):
     """
     line = getattr(row, TITLE_LINE_ATTR, None)
     if line is None:
-        column = _column(row)
+        column = text_column(row)
         line = QHBoxLayout()
         line.setSpacing(6)
         column.removeWidget(row.title_label)
@@ -327,15 +341,13 @@ def decorate(card, keys):
             note = Label("", "secondary", row, word_wrap=True)
             note.setMaximumWidth(row.description_label.maximumWidth())
             note.hide()
-            column = _column(row)
+            column = text_column(row)
             column.insertWidget(column.indexOf(row.description_label) + 1, note)
             setattr(row, NOTE_ATTR, note)
         if key in WARNINGS:
-            warning = QLabel(row)
-            warning.setWordWrap(True)
+            warning = warning_label(row)
             warning.setMaximumWidth(row.description_label.maximumWidth())
-            warning.hide()
-            column = _column(row)
+            column = text_column(row)
             column.insertWidget(column.indexOf(row.description_label) + 1, warning)
             setattr(row, WARNING_ATTR, warning)
 
@@ -375,10 +387,7 @@ def refresh(card):
             pill.setVisible(changed(card, row.key))
         warning = getattr(row, WARNING_ATTR, None)
         if warning is not None:
-            words = WARNINGS[row.key](card.config.get(row.key))
-            warning.setStyleSheet(WARNING_STYLE.format(**theme.tokens()))
-            warning.setText(words)
-            warning.setVisible(bool(words))
+            show_warning(warning, WARNINGS[row.key](card.config.get(row.key)))
     for key, rule in RULES.items():
         row = card.config_widget_by_key.get(key)
         if row is None or rule.controller not in card.config_widget_by_key:

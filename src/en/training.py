@@ -21,9 +21,8 @@ from src.en.daily_screens import tap_box
 from src.en.daily_screens import wait_text
 from src.en.overrides import DIFFICULTY
 from src.en.overrides import HIGHEST
-from src.en.overrides import OFF
 from src.en.overrides import REFILLS
-from src.en.overrides import SLOTS
+from src.en.overrides import TRAINING_STAGES
 from src.en.refills import AETHER
 from src.en.refills import buy_one
 from src.en.screen import in_region
@@ -109,7 +108,7 @@ STAGES: dict[str, Stage] = {f"{area}: {short}": Stage(f"{area}: {short}", area, 
 
 
 class StageMissing(JobFailed):
-    """A picked stage is not in its area's list. Only its own slot fails."""
+    """A picked stage is not in its area's list. Only its own line fails."""
 
 
 def fold(text: str) -> str:
@@ -145,7 +144,7 @@ def fight_size(aether: int, cost: int, cap: int, runs_left: int | None) -> int:
         aether: The Aether held, read off Team Formation.
         cost: Aether one run costs, from the `Stage`.
         cap: The most runs one fight takes, the Combat Efficiency cap read off the screen.
-        runs_left: Runs still wanted on this slot, or None to run until the Aether is gone.
+        runs_left: Runs still wanted on this line, or None to run until the Aether is gone.
 
     Returns:
         The number of runs, 0 when not even one can be paid for.
@@ -357,7 +356,7 @@ def open_at_difficulty(task, stage: Stage) -> None:
 
     Args:
         task: The running task.
-        stage: The stage picked in the slot.
+        stage: The stage picked on the line.
 
     Raises:
         StageMissing: If the stage is not in its list.
@@ -367,13 +366,13 @@ def open_at_difficulty(task, stage: Stage) -> None:
     set_difficulty(task, task.config.get(DIFFICULTY, HIGHEST))
 
 
-def run_slot(task, stage: Stage, runs: int) -> int:
+def run_stage(task, stage: Stage, runs: int) -> int:
     """Open a stage and fight it until its runs are done or the Aether is gone, buying the refills the settings allow.
 
     Args:
         task: The running task.
-        stage: The stage picked in the slot.
-        runs: The slot's run count, 0 for as many as the Aether pays for.
+        stage: The stage picked on the line.
+        runs: The line's run count, 0 for as many as the Aether pays for.
 
     Returns:
         How many runs were done.
@@ -413,7 +412,7 @@ def run_slot(task, stage: Stage, runs: int) -> int:
 
 
 def run(task) -> str:
-    """Fight each picked stage in slot order.
+    """Fight each listed stage, top to bottom.
 
     Args:
         task: The running task.
@@ -424,14 +423,14 @@ def run(task) -> str:
     Raises:
         JobFailed: If a fight or a screen fails, or no picked stage could be found.
     """
-    picked = [(STAGES[task.config[stage]], task.config.get(runs, 0)) for stage, runs in SLOTS if task.config.get(stage, OFF) in STAGES]
+    picked = [(STAGES[label], runs) for label, runs in task.config.get(TRAINING_STAGES, []) if label in STAGES]
     if not picked:
         return NOTHING_PICKED
     runs = spent = 0
     missing = []
     for stage, wanted in picked:
         try:
-            done = run_slot(task, stage, wanted)
+            done = run_stage(task, stage, wanted)
         except StageMissing:
             missing.append(stage.label)
             continue

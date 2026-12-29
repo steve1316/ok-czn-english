@@ -20,8 +20,8 @@ from src.en.etched_memory import ENTER_MEMORY_END, ETCHED_MEMORY, MEMORY_BONUS, 
 from src.en.epiphany import REROLL
 from src.en.meditation import MEDITATE
 from src.en.overrides import (CAFE_ORDER, CHAOS_MAP, CHAOS_TYPE, DESIRE_FACTION, DIFFICULTY, DRAFTED_COMBATANT, EXCURSIONS, EXTRACT_SPARE,
-                              FARMED_COMBATANT, GARDEN_CAFE, HARDCORE, OBJECTIVE_REWARDS, POLICY_OFFICE, REFILLS, RISK_PICKS, SLOTS, SMART_CARD_PLAY,
-                              SORTIE_LEVEL, TRAINING)
+                              FARMED_COMBATANT, GARDEN_CAFE, HARDCORE, OBJECTIVE_REWARDS, POLICY_OFFICE, REFILLS, RISK_PICKS, SMART_CARD_PLAY,
+                              SORTIE_LEVEL, TRAINING_STAGES, TRAINING)
 from src.en.reobserve import MODIFIER_BLACKLIST, REOBSERVE, SAVE_LIMIT_KEY
 from src.en.rest import SHOP_SETTING
 from src.en.shop import BUY_CARDS, PAID_THRESHOLD, TAKE_MONSTER_REWARDS, TAKE_NEW_CARDS, TAKE_NEW_EQUIPMENT
@@ -36,7 +36,7 @@ TOP = [CHAOS_TYPE, FARMED_COMBATANT, DRAFTED_COMBATANT, "领取奖励(只使用�
        "主战员优先级", "拉黑主战员", SORTIE_LEVEL, HARDCORE, RISK_PICKS,
        SAVE_LIMIT_KEY, REOBSERVE, MODIFIER_BLACKLIST, "刷初始卡牌", "刷空档",
        GARDEN_CAFE, CAFE_ORDER, POLICY_OFFICE, OBJECTIVE_REWARDS, EXCURSIONS,
-       TRAINING, *(key for slot in SLOTS for key in slot), DIFFICULTY, REFILLS]
+       TRAINING, TRAINING_STAGES, DIFFICULTY, REFILLS]
 # Header title -> the settings folded under it, in the order they are shown. Both modes share the lists and a card draws only
 # the keys it carries, so a section with none of them is not drawn. A key in neither list stays above everything.
 SECTIONS = [

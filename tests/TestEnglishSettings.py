@@ -25,7 +25,7 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import build_game_data  # noqa: E402
-from src.en import etched_memory, forms, overrides, picker, row_hints, sections, shop, upload, zero_system  # noqa: E402
+from src.en import etched_memory, forms, overrides, picker, row_hints, sections, shop, stage_list, upload, zero_system  # noqa: E402
 from src.en.daily import DailyMode  # noqa: E402
 from src.en.game_data import CARDS, COMBATANTS, EQUIPMENT, NODE_TYPES, RISK_MODIFIERS  # noqa: E402
 from src.en.game_text import DESCRIPTIONS  # noqa: E402
@@ -512,6 +512,52 @@ class TestSeasonSections(unittest.TestCase):
         self.assertTrue(warning.isHidden())
         self.assertIsNone(getattr(card.config_widget_by_key[overrides.DIFFICULTY], row_hints.WARNING_ATTR, None))
 
+    def stage_row(self, lines):
+        """Build a form holding only the stage list, and give its row.
+
+        Args:
+            lines: The saved `[stage label, runs]` pairs.
+
+        Returns:
+            The row, whose `config` is the saved setting.
+        """
+        from ok.util.config import Config
+
+        stage_list.apply()
+        default = {overrides.TRAINING_STAGES: []}
+        config = Config("Listed", default, folder=self.folder.name)
+        config[overrides.TRAINING_STAGES] = lines
+        # Kept, or Qt deletes the row along with its form.
+        self.stage_form = self.config_form(None, config, default, {}, {})
+        return self.stage_form.config_widget_by_key[overrides.TRAINING_STAGES]
+
+    def test_stages_can_be_added_past_three_edited_and_removed(self):
+        row = self.stage_row([["Growth: Unit", 1], ["Potential: Void", 2], ["Partners: Hunter", 3]])
+        row.add_button.click()
+        self.assertTrue(row.lines[3].runs_box.isHidden())
+        box = row.lines[3].stage_box
+        box.setCurrentIndex(box.findData("Combatants: Psionic"))
+        self.assertFalse(row.lines[3].runs_box.isHidden())
+        row.lines[1].remove_button.click()
+        self.assertEqual([["Growth: Unit", 1], ["Partners: Hunter", 3], ["Combatants: Psionic", 0]], row.config[overrides.TRAINING_STAGES])
+        self.assertEqual(["Growth: Unit", "Partners: Hunter", "Combatants: Psionic"], [line.stage_box.currentData() for line in row.lines])
+
+    def test_a_reset_empties_the_stages_and_a_later_add_leaves_the_default_alone(self):
+        # Reset hands the config the default list itself, so changing it in place would make the next reset keep the stage.
+        row = self.stage_row([["Growth: Unit", 1]])
+        self.stage_form.reset_clicked()
+        self.assertEqual([], row.lines)
+        row.add_button.click()
+        self.assertEqual([], self.stage_form.default_config[overrides.TRAINING_STAGES])
+
+    def test_a_stage_an_earlier_one_starves_says_so(self):
+        void, unit, fragments = "Potential: Void", "Growth: Unit", "Memory Fragments: Greed and Tenacity"
+        starved, leftovers = stage_list.WONT_START.format(1), stage_list.LEFTOVERS.format(1)
+        for lines, expected in (([[void, 0], [unit, 1]], starved), ([[void, 2], [unit, 1]], ""), ([[void, 0], ["", 0]], ""), ([["", 0], [unit, 1]], ""),
+                                ([[fragments, 0], [unit, 1]], leftovers), ([[void, 0], [fragments, 1]], starved)):
+            with self.subTest(lines=lines):
+                self.assertEqual(expected, stage_list.warning_for(lines, 1))
+
 
 class TestSettingsForm(unittest.TestCase):
     """The patches on the real settings form and Settings page, whose squeezed rows a stand-in could not show."""
@@ -755,6 +801,12 @@ class TestMigration(unittest.TestCase):
             with self.subTest(switch):
                 saved = {overrides.VERSION_KEY: overrides.SETTINGS_VERSION, overrides.EXTRACT_SPARE: switch}
                 self.assertEqual(option, self.run_migration(saved)[overrides.EXTRACT_SPARE])
+
+    def test_the_three_stage_slots_become_the_list(self):
+        saved = {overrides.VERSION_KEY: overrides.SETTINGS_VERSION, "Stage 1": "Potential: Void", "Stage 1 Runs": 3, "Stage 2": "Off", "Stage 2 Runs": 0,
+                 "Stage 3": "Growth: Unit", "Stage 3 Runs": 0}
+        self.assertEqual({overrides.VERSION_KEY: overrides.SETTINGS_VERSION, overrides.TRAINING_STAGES: [["Potential: Void", 3], ["Growth: Unit", 0]]},
+                         self.run_migration(saved))
 
 
 class TestPicker(unittest.TestCase):

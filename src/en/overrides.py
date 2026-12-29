@@ -86,10 +86,12 @@ POLICY_OFFICE = "Policy Office"
 OBJECTIVE_REWARDS = "Objective Reward Priority"
 EXCURSIONS = "Excursions"
 FOR_HERE, TO_GO = "For Here", "To Go"
-# Daily's Combat Training settings: up to three stages, each with its run count, the difficulty to fight at, and the Crystal refills to
-# buy. A slot at `OFF` is skipped. `HIGHEST` is the top difficulty the account has unlocked.
+# Daily's Combat Training settings: the stages as `[label, runs]` pairs, the difficulty to fight at, and the Crystal refills to buy. A label of
+# "" is a line not picked yet, and 0 runs keeps going until the Aether is gone. `HIGHEST` is the top difficulty the account has unlocked.
 TRAINING = "Combat Training"
-SLOTS = (("Stage 1", "Stage 1 Runs"), ("Stage 2", "Stage 2 Runs"), ("Stage 3", "Stage 3 Runs"))
+TRAINING_STAGES = "Stages"
+# The three fixed slots the stages were saved under before they were a list, moved across by `migrate_saved_config`.
+OLD_SLOTS = (("Stage 1", "Stage 1 Runs"), ("Stage 2", "Stage 2 Runs"), ("Stage 3", "Stage 3 Runs"))
 DIFFICULTY = "Training Difficulty"
 REFILLS = "Aether Refills"
 OFF, HIGHEST = "Off", "Highest"
@@ -202,8 +204,7 @@ DESCRIPTIONS = {
     OBJECTIVE_REWARDS: "The reward to go for when a new Policy Office operation asks for its objective, best first.",
     EXCURSIONS: "Spend the day's Communication Passes with people around Ark City.",
     TRAINING: "Spend Aether in Simulation's Combat Training on the stages below, in order.",
-    **{stage: "A Combat Training stage to farm, or Off." for stage, _ in SLOTS},
-    **{runs: "How many runs of the stage above. 0 runs it until the Aether is gone." for _, runs in SLOTS},
+    TRAINING_STAGES: "Fought from top to bottom.",
     DIFFICULTY: "The difficulty to fight Combat Training at.",
     REFILLS: "Buy this many Aether refills with Crystals each day once the Aether runs out.",
 }
@@ -405,8 +406,13 @@ def migrate_saved_config(task):
     switched = isinstance(data.get(EXTRACT_SPARE), bool)
     if switched:
         data[EXTRACT_SPARE] = EXTRACT_ALL if data[EXTRACT_SPARE] else OFF
+    # Combat Training's stages were three fixed slots before they were a list.
+    slotted = any(key in data for slot in OLD_SLOTS for key in slot)
+    if slotted:
+        slots = [[data.pop(stage, OFF), data.pop(runs, 0)] for stage, runs in OLD_SLOTS]
+        data.setdefault(TRAINING_STAGES, [slot for slot in slots if slot[0] != OFF])
     stale = data.get(VERSION_KEY) != SETTINGS_VERSION
-    if not (renamed or switched or stale):
+    if not (renamed or switched or slotted or stale):
         return
 
     dropped = [key for key in MANAGED_KEYS if key in data and key not in KEEPS_CHINESE] if stale else []
